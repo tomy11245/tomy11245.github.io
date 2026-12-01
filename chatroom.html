@@ -33,13 +33,11 @@
     #messages li img {
       max-width: 100%; border-radius: 6px; margin-top: 6px; display: block;
     }
-    /* 訊息本文：保留換行與空白 */
     #messages li .body {
       white-space: pre-wrap;
       word-break: break-word;
       line-height: 1.5;
     }
-    /* 訊息內多張圖片：兩欄網格 */
     #messages li .img-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -47,7 +45,6 @@
     }
     #messages li .img-grid img { margin-top: 0; width: 100%; height: 100%; object-fit: cover; }
     #messages li .img-grid img:only-child { grid-column: 1 / -1; }
-    /* 刪除按鈕 */
     #messages li .delete-btn {
       position: absolute; top: 6px; right: 6px;
       width: 26px; height: 26px; padding: 0;
@@ -68,7 +65,7 @@
       font-size: 14px; font-weight: 500; cursor: pointer;
     }
     .file-attachment:hover { background: #e0efff; }
-    
+
     .toolbar {
       display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
     }
@@ -79,7 +76,6 @@
     .toolbar button:disabled, .toolbar label.disabled {
       opacity: 0.5; cursor: not-allowed;
     }
-    /* 預覽區：多圖片縮圖 + 檔案清單 */
     #preview {
       display: none; margin-bottom: 8px;
       background: #fff; padding: 10px; border-radius: 8px;
@@ -134,7 +130,6 @@
     }
     form button:disabled { background: #b0b8c1; cursor: not-allowed; }
 
-    /* 右上角固定區：版本標籤 + 安裝按鈕 */
     #topRight {
       position: fixed; top: 12px; right: 12px; z-index: 10000;
       display: flex; align-items: center; gap: 8px;
@@ -158,7 +153,6 @@
     #installBtnTop.show { display: inline-flex; }
     #installBtnTop svg { width: 14px; height: 14px; }
 
-    /* 截圖遮罩 */
     #captureOverlay { display: none; position: fixed; inset: 0; z-index: 9999; background: #000; cursor: crosshair; user-select: none; overflow: hidden; }
     #captureOverlay.active { display: block; }
     #captureCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -167,7 +161,6 @@
     #captureCancel { position: absolute; top: 16px; right: 16px; padding: 6px 14px; background: #cf222e; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
     body.capture-mode { overflow: hidden; }
 
-    /* 拖放上傳提示層 */
     #dropOverlay {
       display: none; position: fixed; inset: 0; z-index: 11000;
       background: rgba(9, 105, 218, 0.12);
@@ -197,7 +190,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.4.0</div>
+    <div id="versionBadge">v1.4.1</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -250,7 +243,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.4.0";
+    const APP_VERSION = "v1.4.1";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
     const MAX_TEXT_LENGTH = 100000;
@@ -315,13 +308,10 @@
     const captureCancel = document.getElementById('captureCancel');
     const dropOverlay = document.getElementById('dropOverlay');
 
-    // 待送出附件：多張圖片（base64）＋ 多個已上傳檔案（{fileKey,fileName}）
     let pendingImages = [];
     let pendingFiles = [];
-
     let messagesRef = null;
 
-    // 截圖變數
     let sourceImage = null;
     let renderRect = { x: 0, y: 0, w: 0, h: 0 };
     let isDragging = false;
@@ -353,9 +343,7 @@
       });
     }
 
-    // ===== 預覽渲染 =====
     function renderPreview() {
-      // 圖片
       previewImgList.innerHTML = '';
       pendingImages.forEach((base64, idx) => {
         const item = document.createElement('div');
@@ -377,7 +365,6 @@
         previewImgList.appendChild(item);
       });
 
-      // 檔案
       previewFileList.innerHTML = '';
       pendingFiles.forEach((f, idx) => {
         const item = document.createElement('div');
@@ -423,7 +410,6 @@
 
     clearAllPreviewBtn.addEventListener('click', clearAllPreview);
 
-    // ===== 加入附件（共用）=====
     async function addImageFile(file) {
       const base64 = await compressImage(file);
       pendingImages.push(base64);
@@ -453,7 +439,6 @@
       renderPreview();
     }
 
-    // 處理一組檔案：圖片 → 預覽；其他 → 先上傳 R2
     async function handleFiles(files) {
       if (!files || files.length === 0) return;
       const arr = Array.from(files);
@@ -476,13 +461,11 @@
       }
     }
 
-    // 點選上傳圖片
     fileInput.addEventListener('change', async () => {
       await handleFiles(fileInput.files);
       fileInput.value = '';
     });
 
-    // 點選上傳文件
     docInput.addEventListener('change', async () => {
       await handleFiles(docInput.files);
       docInput.value = '';
@@ -523,7 +506,7 @@
       await handleFiles(e.dataTransfer.files);
     });
 
-    // ===== 貼上圖片 =====
+    // ===== 貼上圖片（修正重複問題）=====
     function extractImageFilesFromClipboard(clipboardData) {
       if (!clipboardData) return [];
       const items = clipboardData.items ? Array.from(clipboardData.items) : [];
@@ -537,20 +520,31 @@
       return imgs;
     }
 
-    // 監聽整個頁面的 paste，讓輸入框或頁面任意處都能貼圖
+    let isPasting = false;
+
     window.addEventListener('paste', async (e) => {
       const imgs = extractImageFilesFromClipboard(e.clipboardData);
       if (imgs.length === 0) return; // 純文字貼上維持原生行為
-      e.preventDefault(); // 避免圖片被貼成奇怪內容
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isPasting) return;
+      isPasting = true;
+
       setStatus(`貼上 ${imgs.length} 張圖片中…`, '');
       try {
-        for (const f of imgs) await addImageFile(f);
+        for (const f of imgs) {
+          await addImageFile(f);
+        }
         setStatus('已連線 · 即時同步中', 'ok');
       } catch (err) {
         console.error('貼上圖片失敗:', err);
         setStatus('貼上圖片失敗：' + err.message, 'err');
+      } finally {
+        setTimeout(() => { isPasting = false; }, 0);
       }
-    });
+    }, true); // capture 階段攔截
 
     // ===== 截圖功能 =====
     function resetCaptureState() {
@@ -779,7 +773,6 @@
               li.appendChild(body);
             }
 
-            // 相容舊格式 msg.image + 新格式 msg.images[]
             const imgArr = [];
             if (msg.image) imgArr.push(msg.image);
             if (Array.isArray(msg.images)) {
@@ -799,7 +792,6 @@
               li.appendChild(grid);
             }
 
-            // 相容舊格式 msg.fileKey + 新格式 msg.files[]
             const fileArr = [];
             if (msg.fileKey) fileArr.push({ fileKey: msg.fileKey, fileName: msg.fileName });
             if (Array.isArray(msg.files)) {
@@ -843,7 +835,6 @@
         sendBtn.disabled = true;
       });
 
-      // Enter 送出、Shift+Enter 換行
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
@@ -863,7 +854,7 @@
 
         const payload = { name: '匿名', time: Date.now() };
         if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
-        if (pendingImages.length === 1) payload.image = pendingImages[0]; // 相容舊格式
+        if (pendingImages.length === 1) payload.image = pendingImages[0];
         if (pendingImages.length > 0) payload.images = pendingImages.slice();
         if (pendingFiles.length > 0) payload.files = pendingFiles.slice();
 
