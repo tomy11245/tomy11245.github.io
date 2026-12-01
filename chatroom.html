@@ -511,10 +511,17 @@
       if (!clipboardData) return [];
       const items = clipboardData.items ? Array.from(clipboardData.items) : [];
       const imgs = [];
+      const seenSizes = new Set(); // 用來記錄已經抓過的圖片大小
+      
       for (const it of items) {
         if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
           const f = it.getAsFile();
-          if (f) imgs.push(f);
+          if (f) {
+            // 如果這個大小的圖片已經被抓過了，就跳過（過濾重複）
+            if (seenSizes.has(f.size)) continue; 
+            seenSizes.add(f.size);
+            imgs.push(f);
+          }
         }
       }
       return imgs;
