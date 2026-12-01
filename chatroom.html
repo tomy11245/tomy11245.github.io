@@ -33,6 +33,12 @@
     #messages li img {
       max-width: 100%; border-radius: 6px; margin-top: 6px; display: block;
     }
+    /* 訊息本文：保留換行與空白 */
+    #messages li .body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+    }
     /* 刪除按鈕 */
     #messages li .delete-btn {
       position: absolute; top: 6px; right: 6px;
@@ -80,15 +86,22 @@
       position: fixed; bottom: 0; left: 0; right: 0;
       display: flex; gap: 8px; padding: 12px;
       background: #fff; border-top: 1px solid #e5e5e5;
+      align-items: flex-end;
     }
-    form input {
+    /* 輸入框改為 textarea，支援多行與換行 */
+    form textarea {
       flex: 1; padding: 10px 12px; font-size: 16px;
       border: 1px solid #d0d7de; border-radius: 8px; outline: none;
+      resize: vertical; min-height: 44px; max-height: 200px;
+      font-family: inherit; line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
-    form input:focus { border-color: #0969da; }
+    form textarea:focus { border-color: #0969da; }
     form button {
       padding: 10px 18px; font-size: 16px; border: none;
       border-radius: 8px; background: #0969da; color: #fff; cursor: pointer;
+      height: 44px;
     }
     form button:disabled { background: #b0b8c1; cursor: not-allowed; }
 
@@ -124,6 +137,25 @@
     #captureHint { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; pointer-events: none; }
     #captureCancel { position: absolute; top: 16px; right: 16px; padding: 6px 14px; background: #cf222e; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
     body.capture-mode { overflow: hidden; }
+
+    /* 拖放上傳提示層 */
+    #dropOverlay {
+      display: none; position: fixed; inset: 0; z-index: 11000;
+      background: rgba(9, 105, 218, 0.12);
+      border: 3px dashed #0969da;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    #dropOverlay.active { display: flex; }
+    #dropOverlay .drop-box {
+      background: #fff; border-radius: 16px; padding: 28px 36px;
+      box-shadow: 0 8px 32px rgba(9,105,218,0.25);
+      text-align: center; color: #0969da;
+      font-size: 18px; font-weight: 600;
+      pointer-events: none;
+    }
+    #dropOverlay .drop-box .drop-icon { font-size: 40px; line-height: 1; margin-bottom: 8px; }
+    #dropOverlay .drop-box .drop-sub { font-size: 13px; font-weight: 400; color: #666; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -136,7 +168,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.3.3</div>
+    <div id="versionBadge">v1.3.5</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -162,7 +194,7 @@
   <ul id="messages"></ul>
 
   <form id="form">
-    <input id="input" autocomplete="off" placeholder="輸入留言，按 Enter 送出" />
+    <textarea id="input" autocomplete="off" placeholder="輸入留言，按 Enter 送出（Shift+Enter 換行）" rows="1"></textarea>
     <button id="send" disabled>送出</button>
   </form>
 
@@ -173,18 +205,28 @@
     <button id="captureCancel" type="button">取消</button>
   </div>
 
+  <div id="dropOverlay">
+    <div class="drop-box">
+      <div class="drop-icon">📥</div>
+      放開即可上傳
+      <div class="drop-sub">圖片會壓縮預覽；其他檔案會直接上傳</div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.3.3";
+    const APP_VERSION = "v1.3.5";
     document.getElementById('versionBadge').textContent = APP_VERSION;
+
+    // 字數上限：10 萬字元
+    const MAX_TEXT_LENGTH = 100000;
 
     // ===== PWA 註冊與右上角安裝按鈕 =====
     let deferredPrompt = null;
     const installBtnTop = document.getElementById('installBtnTop');
 
-    // 若已是 standalone（已安裝），就不顯示按鈕
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches
       || window.navigator.standalone === true;
 
@@ -219,7 +261,6 @@
       });
     }
 
-    // 這裡填入你的 Worker 網址
     const WORKER_URL = "https://r2-worker.keybe11245.workers.dev";
 
     const firebaseConfig = {
@@ -242,6 +283,8 @@
     const captureCanvas = document.getElementById('captureCanvas');
     const selectionBox = document.getElementById('selectionBox');
     const captureCancel = document.getElementById('captureCancel');
+
+    const dropOverlay = document.getElementById('dropOverlay');
 
     let pendingImage = null;
     let messagesRef = null;
@@ -306,28 +349,35 @@
       }
     });
 
-    // 上傳文件處理
-    docInput.addEventListener('change', async () => {
-      const file = docInput.files[0];
-      if (!file) return;
-      
+    // ===== 共用：處理圖片檔案（壓縮並預覽）=====
+    async function handleImageFile(file) {
+      try {
+        const base64 = await compressImage(file);
+        showPreview(base64);
+        setStatus('圖片已加入預覽', 'ok');
+        setTimeout(() => setStatus('已連線 · 即時同步中', 'ok'), 800);
+      } catch (e) {
+        console.error('圖片處理失敗:', e);
+        setStatus('圖片處理失敗', 'err');
+      }
+    }
+
+    // ===== 共用：上傳非圖片檔案到 R2，並寫入 Firebase =====
+    async function uploadDocFile(file) {
       const text = input.value.trim();
-      input.value = '';
 
       setStatus('文件上傳中，請稍候…', '');
-      
+
       try {
-        // 1. 跟 Worker 請求上傳網址
         const res = await fetch(WORKER_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fileName: file.name, fileType: file.type })
         });
-        
+
         if (!res.ok) throw new Error('無法取得上傳授權');
         const { uploadUrl, key } = await res.json();
 
-        // 2. 直接把檔案傳給 Worker，讓 Worker 幫我們傳到 R2
         const formData = new FormData();
         formData.append('file', file);
         formData.append('uploadUrl', uploadUrl);
@@ -336,20 +386,76 @@
           method: 'POST',
           body: formData
         });
-        
+
         if (!uploadRes.ok) throw new Error('上傳至 R2 失敗，請檢查 Worker');
 
-        // 3. 將資料寫入 Firebase
         const payload = { name: '匿名', time: Date.now(), fileKey: key, fileName: file.name };
-        if (text) payload.text = text.slice(0, 500);
-        
+        if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
+
         await messagesRef.push(payload);
-        
+
+        // 送出後清空輸入框（與原本行為一致）
+        if (text) input.value = '';
+
         setStatus('已連線 · 即時同步中', 'ok');
-        docInput.value = '';
       } catch (err) {
         console.error('文件上傳失敗:', err);
         setStatus('文件上傳失敗：' + err.message, 'err');
+      }
+    }
+
+    // 上傳文件處理（點選按鈕）
+    docInput.addEventListener('change', async () => {
+      const file = docInput.files[0];
+      if (!file) return;
+      await uploadDocFile(file);
+      docInput.value = '';
+    });
+
+    // ===== 拖放上傳 =====
+    let dragCounter = 0; // 追蹤 dragenter/leave，避免子元素造成閃爍
+
+    function isFileDrag(e) {
+      if (!e.dataTransfer) return false;
+      return Array.from(e.dataTransfer.types || []).includes('Files');
+    }
+
+    window.addEventListener('dragenter', (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.add('active');
+    });
+
+    window.addEventListener('dragover', (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('dragleave', (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dropOverlay.classList.remove('active');
+    });
+
+    window.addEventListener('drop', async (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.remove('active');
+
+      const files = Array.from(e.dataTransfer.files || []);
+      if (files.length === 0) return;
+
+      // 逐個處理：圖片 → 預覽；其他 → 直接上傳
+      for (const file of files) {
+        if (file.type.startsWith('image/')) {
+          await handleImageFile(file);
+        } else {
+          await uploadDocFile(file);
+        }
       }
     });
 
@@ -521,7 +627,6 @@
     async function downloadFile(key, originalName) {
       setStatus('正在準備下載…', '');
       try {
-        // 1. 向 Worker 請求臨時下載網址
         const res = await fetch(WORKER_URL + "/download", {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -531,20 +636,17 @@
         if (!res.ok) throw new Error('取得下載網址失敗');
         const { downloadUrl } = await res.json();
 
-        // 2. 用 fetch 把檔案抓下來，轉成 Blob
         const fileRes = await fetch(downloadUrl);
         if (!fileRes.ok) throw new Error('檔案下載失敗');
         const blob = await fileRes.blob();
         
-        // 3. 把 Blob 轉成瀏覽器本地網址並強制下載
         const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;
-        a.download = originalName; // 強制使用原始檔名下載
+        a.download = originalName;
         document.body.appendChild(a);
         a.click();
         
-        // 清理記憶體
         document.body.removeChild(a);
         window.URL.revokeObjectURL(blobUrl);
 
@@ -608,6 +710,7 @@
 
             if (msg.text) {
               const body = document.createElement('div');
+              body.className = 'body';
               body.textContent = msg.text;
               li.appendChild(body);
             }
@@ -619,7 +722,6 @@
               li.appendChild(img);
             }
 
-            // 顯示 R2 檔案連結
             if (msg.fileKey) {
               const a = document.createElement('a');
               a.className = 'file-attachment';
@@ -628,7 +730,6 @@
               li.appendChild(a);
             }
 
-            // 刪除按鈕
             const delBtn = document.createElement('button');
             delBtn.className = 'delete-btn';
             delBtn.type = 'button';
@@ -657,16 +758,31 @@
         sendBtn.disabled = true;
       });
 
+      // Enter 送出、Shift+Enter 換行
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      // 自動調整 textarea 高度
+      input.addEventListener('input', () => {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 200) + 'px';
+      });
+
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = input.value.trim();
         if (!text && !pendingImage) return;
 
         const payload = { name: '匿名', time: Date.now() };
-        if (text) payload.text = text.slice(0, 500);
+        if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
         if (pendingImage) payload.image = pendingImage;
 
         input.value = '';
+        input.style.height = 'auto';
         const imageToSend = pendingImage;
         clearPreview();
 
