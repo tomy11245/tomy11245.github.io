@@ -510,21 +510,15 @@
     function extractImageFilesFromClipboard(clipboardData) {
       if (!clipboardData) return [];
       const items = clipboardData.items ? Array.from(clipboardData.items) : [];
-      const imgs = [];
-      const seenSizes = new Set(); // 用來記錄已經抓過的圖片大小
       
+      // 只抓取第一個圖片檔案，避免瀏覽器同時提供多種格式導致重複
       for (const it of items) {
         if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
           const f = it.getAsFile();
-          if (f) {
-            // 如果這個大小的圖片已經被抓過了，就跳過（過濾重複）
-            if (seenSizes.has(f.size)) continue; 
-            seenSizes.add(f.size);
-            imgs.push(f);
-          }
+          if (f) return [f]; // 找到第一張就立刻回傳，直接結束
         }
       }
-      return imgs;
+      return [];
     }
 
     let isPasting = false;
