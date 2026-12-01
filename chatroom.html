@@ -15,7 +15,7 @@
     * { box-sizing: border-box; }
     body {
       font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
-      max-width: 640px; margin: 0 auto; padding: 16px; padding-bottom: 120px;
+      max-width: 640px; margin: 0 auto; padding: 16px; padding-bottom: 160px;
       background: #f7f7f8;
     }
     h2 { margin: 8px 0; font-size: 20px; }
@@ -39,6 +39,14 @@
       word-break: break-word;
       line-height: 1.5;
     }
+    /* 訊息內多張圖片：兩欄網格 */
+    #messages li .img-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px; margin-top: 6px;
+    }
+    #messages li .img-grid img { margin-top: 0; width: 100%; height: 100%; object-fit: cover; }
+    #messages li .img-grid img:only-child { grid-column: 1 / -1; }
     /* 刪除按鈕 */
     #messages li .delete-btn {
       position: absolute; top: 6px; right: 6px;
@@ -54,7 +62,7 @@
 
     .file-attachment {
       display: inline-flex; align-items: center; gap: 8px;
-      margin-top: 8px; padding: 8px 12px;
+      margin-top: 8px; margin-right: 6px; padding: 8px 12px;
       background: #f0f7ff; border: 1px solid #cce5ff;
       border-radius: 6px; color: #0969da; text-decoration: none;
       font-size: 14px; font-weight: 500; cursor: pointer;
@@ -71,16 +79,38 @@
     .toolbar button:disabled, .toolbar label.disabled {
       opacity: 0.5; cursor: not-allowed;
     }
+    /* 預覽區：多圖片縮圖 + 檔案清單 */
     #preview {
-      display: none; margin-bottom: 8px; position: relative;
-      background: #fff; padding: 8px; border-radius: 8px;
+      display: none; margin-bottom: 8px;
+      background: #fff; padding: 10px; border-radius: 8px;
       border: 1px solid #e5e5e5;
     }
-    #preview img { max-width: 100%; max-height: 200px; display: block; border-radius: 6px; }
-    #preview .remove {
-      position: absolute; top: 4px; right: 4px; background: #cf222e;
-      color: #fff; border: none; border-radius: 50%; width: 24px; height: 24px;
-      cursor: pointer; font-size: 14px; line-height: 1;
+    #preview .preview-title {
+      font-size: 13px; color: #666; margin-bottom: 8px; display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    #preview .preview-title button {
+      font-size: 12px; padding: 4px 10px; border: 1px solid #d0d7de;
+      background: #fff; border-radius: 6px; cursor: pointer; color: #cf222e;
+    }
+    #preview .img-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    #preview .img-item { position: relative; width: 96px; height: 96px; }
+    #preview .img-item img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block;
+    }
+    #preview .img-item .remove {
+      position: absolute; top: -6px; right: -6px; background: #cf222e;
+      color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px;
+      cursor: pointer; font-size: 13px; line-height: 1;
+    }
+    #preview .file-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    #preview .file-item {
+      display: flex; align-items: center; gap: 8px; font-size: 13px;
+      padding: 6px 8px; background: #f6f8fa; border-radius: 6px;
+    }
+    #preview .file-item .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #preview .file-item .remove {
+      background: transparent; border: none; color: #cf222e; cursor: pointer; font-size: 16px;
     }
     form {
       position: fixed; bottom: 0; left: 0; right: 0;
@@ -88,7 +118,6 @@
       background: #fff; border-top: 1px solid #e5e5e5;
       align-items: flex-end;
     }
-    /* 輸入框改為 textarea，支援多行與換行 */
     form textarea {
       flex: 1; padding: 10px 12px; font-size: 16px;
       border: 1px solid #d0d7de; border-radius: 8px; outline: none;
@@ -129,7 +158,7 @@
     #installBtnTop.show { display: inline-flex; }
     #installBtnTop svg { width: 14px; height: 14px; }
 
-    /* 截圖遮罩 CSS */
+    /* 截圖遮罩 */
     #captureOverlay { display: none; position: fixed; inset: 0; z-index: 9999; background: #000; cursor: crosshair; user-select: none; overflow: hidden; }
     #captureOverlay.active { display: block; }
     #captureCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -168,7 +197,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.3.5</div>
+    <div id="versionBadge">v1.4.0</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -177,24 +206,28 @@
   <div class="toolbar">
     <label id="uploadLabel">
       上傳圖片
-      <input type="file" id="fileInput" accept="image/*" style="display:none" />
+      <input type="file" id="fileInput" accept="image/*" multiple style="display:none" />
     </label>
     <button id="captureBtn" type="button">截取畫面</button>
     <label id="docLabel">
       上傳文件
-      <input type="file" id="docInput" style="display:none" />
+      <input type="file" id="docInput" multiple style="display:none" />
     </label>
   </div>
 
   <div id="preview">
-    <img id="previewImg" alt="預覽" />
-    <button class="remove" id="removePreview" type="button">×</button>
+    <div class="preview-title">
+      <span id="previewSummary">待送出附件</span>
+      <button type="button" id="clearAllPreview">全部清除</button>
+    </div>
+    <div class="img-list" id="previewImgList"></div>
+    <div class="file-list" id="previewFileList"></div>
   </div>
 
   <ul id="messages"></ul>
 
   <form id="form">
-    <textarea id="input" autocomplete="off" placeholder="輸入留言，按 Enter 送出（Shift+Enter 換行）" rows="1"></textarea>
+    <textarea id="input" autocomplete="off" placeholder="輸入留言，按 Enter 送出（Shift+Enter 換行，可貼上圖片）" rows="1"></textarea>
     <button id="send" disabled>送出</button>
   </form>
 
@@ -208,8 +241,8 @@
   <div id="dropOverlay">
     <div class="drop-box">
       <div class="drop-icon">📥</div>
-      放開即可上傳
-      <div class="drop-sub">圖片會壓縮預覽；其他檔案會直接上傳</div>
+      放開即可加入附件
+      <div class="drop-sub">圖片會壓縮預覽；其他檔案會先上傳，送出時一起附上</div>
     </div>
   </div>
 
@@ -217,16 +250,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.3.5";
+    const APP_VERSION = "v1.4.0";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
-    // 字數上限：10 萬字元
     const MAX_TEXT_LENGTH = 100000;
 
-    // ===== PWA 註冊與右上角安裝按鈕 =====
+    // ===== PWA =====
     let deferredPrompt = null;
     const installBtnTop = document.getElementById('installBtnTop');
-
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches
       || window.navigator.standalone === true;
 
@@ -248,7 +279,6 @@
     });
 
     window.addEventListener('appinstalled', () => {
-      console.log('PWA 已安裝');
       installBtnTop.classList.remove('show');
       deferredPrompt = null;
     });
@@ -262,10 +292,7 @@
     }
 
     const WORKER_URL = "https://r2-worker.keybe11245.workers.dev";
-
-    const firebaseConfig = {
-      databaseURL: "https://chatroom-415a9-default-rtdb.firebaseio.com"
-    };
+    const firebaseConfig = { databaseURL: "https://chatroom-415a9-default-rtdb.firebaseio.com" };
 
     const statusEl = document.getElementById('status');
     const messagesEl = document.getElementById('messages');
@@ -275,22 +302,27 @@
     const fileInput = document.getElementById('fileInput');
     const docInput = document.getElementById('docInput');
     const captureBtn = document.getElementById('captureBtn');
+
     const preview = document.getElementById('preview');
-    const previewImg = document.getElementById('previewImg');
-    const removePreview = document.getElementById('removePreview');
+    const previewImgList = document.getElementById('previewImgList');
+    const previewFileList = document.getElementById('previewFileList');
+    const previewSummary = document.getElementById('previewSummary');
+    const clearAllPreviewBtn = document.getElementById('clearAllPreview');
 
     const overlay = document.getElementById('captureOverlay');
     const captureCanvas = document.getElementById('captureCanvas');
     const selectionBox = document.getElementById('selectionBox');
     const captureCancel = document.getElementById('captureCancel');
-
     const dropOverlay = document.getElementById('dropOverlay');
 
-    let pendingImage = null;
+    // 待送出附件：多張圖片（base64）＋ 多個已上傳檔案（{fileKey,fileName}）
+    let pendingImages = [];
+    let pendingFiles = [];
+
     let messagesRef = null;
 
     // 截圖變數
-    let sourceImage = null; 
+    let sourceImage = null;
     let renderRect = { x: 0, y: 0, w: 0, h: 0 };
     let isDragging = false;
     let dragStart = { x: 0, y: 0 };
@@ -321,100 +353,143 @@
       });
     }
 
-    function showPreview(base64) {
-      pendingImage = base64;
-      previewImg.src = base64;
-      preview.style.display = 'block';
+    // ===== 預覽渲染 =====
+    function renderPreview() {
+      // 圖片
+      previewImgList.innerHTML = '';
+      pendingImages.forEach((base64, idx) => {
+        const item = document.createElement('div');
+        item.className = 'img-item';
+        const img = document.createElement('img');
+        img.src = base64;
+        img.alt = '預覽圖片 ' + (idx + 1);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'remove';
+        rm.textContent = '×';
+        rm.title = '移除這張圖片';
+        rm.addEventListener('click', () => {
+          pendingImages.splice(idx, 1);
+          renderPreview();
+        });
+        item.appendChild(img);
+        item.appendChild(rm);
+        previewImgList.appendChild(item);
+      });
+
+      // 檔案
+      previewFileList.innerHTML = '';
+      pendingFiles.forEach((f, idx) => {
+        const item = document.createElement('div');
+        item.className = 'file-item';
+        const icon = document.createElement('span');
+        icon.textContent = '📄';
+        const nm = document.createElement('span');
+        nm.className = 'fname';
+        nm.textContent = f.fileName;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'remove';
+        rm.textContent = '×';
+        rm.title = '移除這個檔案';
+        rm.addEventListener('click', () => {
+          pendingFiles.splice(idx, 1);
+          renderPreview();
+        });
+        item.appendChild(icon);
+        item.appendChild(nm);
+        item.appendChild(rm);
+        previewFileList.appendChild(item);
+      });
+
+      const total = pendingImages.length + pendingFiles.length;
+      if (total === 0) {
+        preview.style.display = 'none';
+        previewSummary.textContent = '待送出附件';
+      } else {
+        preview.style.display = 'block';
+        previewSummary.textContent =
+          `待送出：${pendingImages.length} 張圖片、${pendingFiles.length} 個檔案`;
+      }
     }
 
-    function clearPreview() {
-      pendingImage = null;
-      previewImg.src = '';
-      preview.style.display = 'none';
+    function clearAllPreview() {
+      pendingImages = [];
+      pendingFiles = [];
       fileInput.value = '';
       docInput.value = '';
+      renderPreview();
     }
 
-    removePreview.addEventListener('click', clearPreview);
+    clearAllPreviewBtn.addEventListener('click', clearAllPreview);
 
-    fileInput.addEventListener('change', async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
+    // ===== 加入附件（共用）=====
+    async function addImageFile(file) {
+      const base64 = await compressImage(file);
+      pendingImages.push(base64);
+      renderPreview();
+    }
+
+    async function addDocFile(file) {
+      const res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: file.name, fileType: file.type })
+      });
+      if (!res.ok) throw new Error('無法取得上傳授權');
+      const { uploadUrl, key } = await res.json();
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('uploadUrl', uploadUrl);
+
+      const uploadRes = await fetch(WORKER_URL + "/upload", {
+        method: 'POST',
+        body: formData
+      });
+      if (!uploadRes.ok) throw new Error('上傳至 R2 失敗，請檢查 Worker');
+
+      pendingFiles.push({ fileKey: key, fileName: file.name });
+      renderPreview();
+    }
+
+    // 處理一組檔案：圖片 → 預覽；其他 → 先上傳 R2
+    async function handleFiles(files) {
+      if (!files || files.length === 0) return;
+      const arr = Array.from(files);
+      const imgFiles = arr.filter(f => f.type.startsWith('image/'));
+      const docFiles = arr.filter(f => !f.type.startsWith('image/'));
+
       try {
-        const base64 = await compressImage(file);
-        showPreview(base64);
+        if (imgFiles.length > 0) {
+          setStatus(`處理 ${imgFiles.length} 張圖片中…`, '');
+          for (const f of imgFiles) await addImageFile(f);
+        }
+        if (docFiles.length > 0) {
+          setStatus(`上傳 ${docFiles.length} 個檔案中…`, '');
+          for (const f of docFiles) await addDocFile(f);
+        }
+        setStatus('已連線 · 即時同步中', 'ok');
       } catch (e) {
-        console.error('圖片處理失敗:', e);
-        setStatus('圖片處理失敗', 'err');
+        console.error('附件處理失敗:', e);
+        setStatus('附件處理失敗：' + e.message, 'err');
       }
+    }
+
+    // 點選上傳圖片
+    fileInput.addEventListener('change', async () => {
+      await handleFiles(fileInput.files);
+      fileInput.value = '';
     });
 
-    // ===== 共用：處理圖片檔案（壓縮並預覽）=====
-    async function handleImageFile(file) {
-      try {
-        const base64 = await compressImage(file);
-        showPreview(base64);
-        setStatus('圖片已加入預覽', 'ok');
-        setTimeout(() => setStatus('已連線 · 即時同步中', 'ok'), 800);
-      } catch (e) {
-        console.error('圖片處理失敗:', e);
-        setStatus('圖片處理失敗', 'err');
-      }
-    }
-
-    // ===== 共用：上傳非圖片檔案到 R2，並寫入 Firebase =====
-    async function uploadDocFile(file) {
-      const text = input.value.trim();
-
-      setStatus('文件上傳中，請稍候…', '');
-
-      try {
-        const res = await fetch(WORKER_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileName: file.name, fileType: file.type })
-        });
-
-        if (!res.ok) throw new Error('無法取得上傳授權');
-        const { uploadUrl, key } = await res.json();
-
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('uploadUrl', uploadUrl);
-
-        const uploadRes = await fetch(WORKER_URL + "/upload", {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!uploadRes.ok) throw new Error('上傳至 R2 失敗，請檢查 Worker');
-
-        const payload = { name: '匿名', time: Date.now(), fileKey: key, fileName: file.name };
-        if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
-
-        await messagesRef.push(payload);
-
-        // 送出後清空輸入框（與原本行為一致）
-        if (text) input.value = '';
-
-        setStatus('已連線 · 即時同步中', 'ok');
-      } catch (err) {
-        console.error('文件上傳失敗:', err);
-        setStatus('文件上傳失敗：' + err.message, 'err');
-      }
-    }
-
-    // 上傳文件處理（點選按鈕）
+    // 點選上傳文件
     docInput.addEventListener('change', async () => {
-      const file = docInput.files[0];
-      if (!file) return;
-      await uploadDocFile(file);
+      await handleFiles(docInput.files);
       docInput.value = '';
     });
 
     // ===== 拖放上傳 =====
-    let dragCounter = 0; // 追蹤 dragenter/leave，避免子元素造成閃爍
-
+    let dragCounter = 0;
     function isFileDrag(e) {
       if (!e.dataTransfer) return false;
       return Array.from(e.dataTransfer.types || []).includes('Files');
@@ -445,17 +520,35 @@
       e.preventDefault();
       dragCounter = 0;
       dropOverlay.classList.remove('active');
+      await handleFiles(e.dataTransfer.files);
+    });
 
-      const files = Array.from(e.dataTransfer.files || []);
-      if (files.length === 0) return;
-
-      // 逐個處理：圖片 → 預覽；其他 → 直接上傳
-      for (const file of files) {
-        if (file.type.startsWith('image/')) {
-          await handleImageFile(file);
-        } else {
-          await uploadDocFile(file);
+    // ===== 貼上圖片 =====
+    function extractImageFilesFromClipboard(clipboardData) {
+      if (!clipboardData) return [];
+      const items = clipboardData.items ? Array.from(clipboardData.items) : [];
+      const imgs = [];
+      for (const it of items) {
+        if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) imgs.push(f);
         }
+      }
+      return imgs;
+    }
+
+    // 監聽整個頁面的 paste，讓輸入框或頁面任意處都能貼圖
+    window.addEventListener('paste', async (e) => {
+      const imgs = extractImageFilesFromClipboard(e.clipboardData);
+      if (imgs.length === 0) return; // 純文字貼上維持原生行為
+      e.preventDefault(); // 避免圖片被貼成奇怪內容
+      setStatus(`貼上 ${imgs.length} 張圖片中…`, '');
+      try {
+        for (const f of imgs) await addImageFile(f);
+        setStatus('已連線 · 即時同步中', 'ok');
+      } catch (err) {
+        console.error('貼上圖片失敗:', err);
+        setStatus('貼上圖片失敗：' + err.message, 'err');
       }
     });
 
@@ -478,7 +571,6 @@
       let stream = null;
       try {
         stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-        const track = stream.getVideoTracks()[0];
         const video = document.createElement('video');
         video.srcObject = stream;
         await video.play();
@@ -488,17 +580,14 @@
         off.width = video.videoWidth;
         off.height = video.videoHeight;
         off.getContext('2d').drawImage(video, 0, 0);
-        
+
         sourceImage = new Image();
         sourceImage.src = off.toDataURL('image/png');
-        
         sourceImage.onload = () => {
           document.body.classList.add('capture-mode');
           overlay.classList.add('active');
           requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              drawCanvasToFit();
-            });
+            requestAnimationFrame(() => drawCanvasToFit());
           });
         };
       } catch (e) {
@@ -513,24 +602,20 @@
       const dpr = window.devicePixelRatio || 1;
       const viewW = overlay.clientWidth;
       const viewH = overlay.clientHeight;
-      
       captureCanvas.width = viewW * dpr;
       captureCanvas.height = viewH * dpr;
-      
       const ctx = captureCanvas.getContext('2d');
       ctx.scale(dpr, dpr);
-      
+
       const imgW = sourceImage.width;
       const imgH = sourceImage.height;
       const scale = Math.min(viewW / imgW, viewH / imgH);
-      
       const drawW = imgW * scale;
       const drawH = imgH * scale;
       const drawX = (viewW - drawW) / 2;
       const drawY = (viewH - drawH) / 2;
-      
       renderRect = { x: drawX, y: drawY, w: drawW, h: drawH };
-      
+
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, viewW, viewH);
       ctx.drawImage(sourceImage, drawX, drawY, drawW, drawH);
@@ -547,20 +632,14 @@
 
     overlay.addEventListener('mousedown', (e) => {
       if (e.target === captureCancel) return;
-      const mouseX = e.clientX;
-      const mouseY = e.clientY;
-
-      if (mouseX < renderRect.x || mouseX > renderRect.x + renderRect.w ||
-          mouseY < renderRect.y || mouseY > renderRect.y + renderRect.h) {
-        return;
-      }
-
+      const mx = e.clientX, my = e.clientY;
+      if (mx < renderRect.x || mx > renderRect.x + renderRect.w ||
+          my < renderRect.y || my > renderRect.y + renderRect.h) return;
       isDragging = true;
-      dragStart = { x: mouseX, y: mouseY };
-
+      dragStart = { x: mx, y: my };
       selectionBox.style.display = 'block';
-      selectionBox.style.left = mouseX + 'px';
-      selectionBox.style.top = mouseY + 'px';
+      selectionBox.style.left = mx + 'px';
+      selectionBox.style.top = my + 'px';
       selectionBox.style.width = '0px';
       selectionBox.style.height = '0px';
     });
@@ -572,7 +651,6 @@
       const top = Math.min(dragStart.y, cur.y);
       const width = Math.abs(cur.x - dragStart.x);
       const height = Math.abs(cur.y - dragStart.y);
-
       selectionBox.style.left = left + 'px';
       selectionBox.style.top = top + 'px';
       selectionBox.style.width = width + 'px';
@@ -588,16 +666,12 @@
       const width = Math.abs(cur.x - dragStart.x);
       const height = Math.abs(cur.y - dragStart.y);
 
-      if (width < 5 || height < 5) {
-        resetCaptureState();
-        return;
-      }
+      if (width < 5 || height < 5) { resetCaptureState(); return; }
 
       const relX = (left - renderRect.x) / renderRect.w;
       const relY = (top - renderRect.y) / renderRect.h;
       const relW = width / renderRect.w;
       const relH = height / renderRect.h;
-
       const realX = relX * sourceImage.width;
       const realY = relY * sourceImage.height;
       const realW = relW * sourceImage.width;
@@ -607,46 +681,41 @@
       crop.width = Math.round(realW);
       crop.height = Math.round(realH);
       crop.getContext('2d').drawImage(
-        sourceImage, 
-        realX, realY, realW, realH,
-        0, 0, crop.width, crop.height
+        sourceImage, realX, realY, realW, realH, 0, 0, crop.width, crop.height
       );
 
       const base64 = crop.toDataURL('image/jpeg', 0.8);
-      showPreview(base64);
+      pendingImages.push(base64);
+      renderPreview();
       resetCaptureState();
     });
 
     window.addEventListener('resize', () => {
-      if (overlay.classList.contains('active') && sourceImage) {
-        drawCanvasToFit();
-      }
+      if (overlay.classList.contains('active') && sourceImage) drawCanvasToFit();
     });
 
-    // ===== 點擊下載檔案 =====
+    // ===== 下載檔案 =====
     async function downloadFile(key, originalName) {
       setStatus('正在準備下載…', '');
       try {
         const res = await fetch(WORKER_URL + "/download", {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: key })
+          body: JSON.stringify({ key })
         });
-
         if (!res.ok) throw new Error('取得下載網址失敗');
         const { downloadUrl } = await res.json();
 
         const fileRes = await fetch(downloadUrl);
         if (!fileRes.ok) throw new Error('檔案下載失敗');
         const blob = await fileRes.blob();
-        
+
         const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;
         a.download = originalName;
         document.body.appendChild(a);
         a.click();
-        
         document.body.removeChild(a);
         window.URL.revokeObjectURL(blobUrl);
 
@@ -667,9 +736,7 @@
       try {
         await messagesRef.child(id).remove();
         setStatus('已刪除留言', 'ok');
-        setTimeout(() => {
-          setStatus('已連線 · 即時同步中', 'ok');
-        }, 800);
+        setTimeout(() => setStatus('已連線 · 即時同步中', 'ok'), 800);
       } catch (err) {
         console.error('刪除失敗:', err);
         setStatus('刪除失敗：' + err.message, 'err');
@@ -696,14 +763,11 @@
 
             const meta = document.createElement('div');
             meta.className = 'meta';
-
             const name = document.createElement('span');
             name.className = 'name';
             name.textContent = '匿名';
-
             const time = document.createElement('span');
             time.textContent = ' · ' + new Date(msg.time || Date.now()).toLocaleTimeString();
-
             meta.appendChild(name);
             meta.appendChild(time);
             li.appendChild(meta);
@@ -715,20 +779,41 @@
               li.appendChild(body);
             }
 
-            if (msg.image) {
-              const img = document.createElement('img');
-              img.src = msg.image;
-              img.alt = '留言圖片';
-              li.appendChild(img);
+            // 相容舊格式 msg.image + 新格式 msg.images[]
+            const imgArr = [];
+            if (msg.image) imgArr.push(msg.image);
+            if (Array.isArray(msg.images)) {
+              msg.images.forEach(u => { if (u) imgArr.push(u); });
+            } else if (msg.images && typeof msg.images === 'object') {
+              Object.values(msg.images).forEach(u => { if (u) imgArr.push(u); });
+            }
+            if (imgArr.length > 0) {
+              const grid = document.createElement('div');
+              grid.className = 'img-grid';
+              imgArr.forEach((src) => {
+                const img = document.createElement('img');
+                img.src = src;
+                img.alt = '留言圖片';
+                grid.appendChild(img);
+              });
+              li.appendChild(grid);
             }
 
-            if (msg.fileKey) {
+            // 相容舊格式 msg.fileKey + 新格式 msg.files[]
+            const fileArr = [];
+            if (msg.fileKey) fileArr.push({ fileKey: msg.fileKey, fileName: msg.fileName });
+            if (Array.isArray(msg.files)) {
+              msg.files.forEach(f => { if (f && f.fileKey) fileArr.push(f); });
+            } else if (msg.files && typeof msg.files === 'object') {
+              Object.values(msg.files).forEach(f => { if (f && f.fileKey) fileArr.push(f); });
+            }
+            fileArr.forEach((f) => {
               const a = document.createElement('a');
               a.className = 'file-attachment';
-              a.innerHTML = `📄 ${msg.fileName || '下載檔案'}`;
-              a.onclick = () => downloadFile(msg.fileKey, msg.fileName);
+              a.innerHTML = `📄 ${f.fileName || '下載檔案'}`;
+              a.onclick = () => downloadFile(f.fileKey, f.fileName);
               li.appendChild(a);
-            }
+            });
 
             const delBtn = document.createElement('button');
             delBtn.className = 'delete-btn';
@@ -766,7 +851,6 @@
         }
       });
 
-      // 自動調整 textarea 高度
       input.addEventListener('input', () => {
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 200) + 'px';
@@ -775,22 +859,28 @@
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = input.value.trim();
-        if (!text && !pendingImage) return;
+        if (!text && pendingImages.length === 0 && pendingFiles.length === 0) return;
 
         const payload = { name: '匿名', time: Date.now() };
         if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
-        if (pendingImage) payload.image = pendingImage;
+        if (pendingImages.length === 1) payload.image = pendingImages[0]; // 相容舊格式
+        if (pendingImages.length > 0) payload.images = pendingImages.slice();
+        if (pendingFiles.length > 0) payload.files = pendingFiles.slice();
+
+        const imagesToSend = pendingImages.slice();
+        const filesToSend = pendingFiles.slice();
 
         input.value = '';
         input.style.height = 'auto';
-        const imageToSend = pendingImage;
-        clearPreview();
+        clearAllPreview();
 
         messagesRef.push(payload).catch((err) => {
           console.error('送出失敗:', err);
           setStatus('送出失敗：' + err.message, 'err');
           input.value = text;
-          if (imageToSend) showPreview(imageToSend);
+          pendingImages = imagesToSend;
+          pendingFiles = filesToSend;
+          renderPreview();
         });
       });
 
