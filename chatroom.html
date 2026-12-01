@@ -38,6 +38,7 @@
       word-break: break-word;
       line-height: 1.5;
     }
+    /* 訊息內多張圖片：兩欄網格 (現在最多只會有一張) */
     #messages li .img-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -190,7 +191,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.4.1</div>
+    <div id="versionBadge">v1.4.2</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -243,7 +244,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.4.1";
+    const APP_VERSION = "v1.4.2";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
     const MAX_TEXT_LENGTH = 100000;
@@ -412,7 +413,8 @@
 
     async function addImageFile(file) {
       const base64 = await compressImage(file);
-      pendingImages.push(base64);
+      // 直接覆蓋，永遠只保留最新的一張圖
+      pendingImages = [base64];
       renderPreview();
     }
 
@@ -446,10 +448,12 @@
       const docFiles = arr.filter(f => !f.type.startsWith('image/'));
 
       try {
+        // 如果有圖片，只處理第一張
         if (imgFiles.length > 0) {
-          setStatus(`處理 ${imgFiles.length} 張圖片中…`, '');
-          for (const f of imgFiles) await addImageFile(f);
+          setStatus(`處理圖片中…`, '');
+          await addImageFile(imgFiles[0]); 
         }
+        // 文件依然可以多選上傳
         if (docFiles.length > 0) {
           setStatus(`上傳 ${docFiles.length} 個檔案中…`, '');
           for (const f of docFiles) await addDocFile(f);
@@ -506,16 +510,15 @@
       await handleFiles(e.dataTransfer.files);
     });
 
-    // ===== 貼上圖片（修正重複問題）=====
+    // ===== 貼上圖片（修正重複與多張問題）=====
     function extractImageFilesFromClipboard(clipboardData) {
       if (!clipboardData) return [];
       const items = clipboardData.items ? Array.from(clipboardData.items) : [];
-      
-      // 只抓取第一個圖片檔案，避免瀏覽器同時提供多種格式導致重複
+      // 只要找到第一張圖片就直接回傳，徹底避免重複
       for (const it of items) {
         if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
           const f = it.getAsFile();
-          if (f) return [f]; // 找到第一張就立刻回傳，直接結束
+          if (f) return [f];
         }
       }
       return [];
@@ -533,17 +536,16 @@
       if (isPasting) return;
       isPasting = true;
 
-      setStatus(`貼上 ${imgs.length} 張圖片中…`, '');
+      setStatus(`貼上圖片中…`, '');
       try {
-        for (const f of imgs) {
-          await addImageFile(f);
-        }
+        // 只處理第一張
+        await addImageFile(imgs[0]);
         setStatus('已連線 · 即時同步中', 'ok');
       } catch (err) {
         console.error('貼上圖片失敗:', err);
         setStatus('貼上圖片失敗：' + err.message, 'err');
       } finally {
-        setTimeout(() => { isPasting = false; }, 0);
+        setTimeout(() => { isPasting = false; }, 100);
       }
     }, true); // capture 階段攔截
 
@@ -680,7 +682,7 @@
       );
 
       const base64 = crop.toDataURL('image/jpeg', 0.8);
-      pendingImages.push(base64);
+      pendingImages = [base64]; // 直接覆蓋，只保留一張
       renderPreview();
       resetCaptureState();
     });
@@ -774,13 +776,16 @@
               li.appendChild(body);
             }
 
-            const imgArr = [];
-            if (msg.image) imgArr.push(msg.image);
+            // 歷史訊息去重，且強制只顯示 1 張
+            const imgSet = new Set();
+            if (msg.image) imgSet.add(msg.image);
             if (Array.isArray(msg.images)) {
-              msg.images.forEach(u => { if (u) imgArr.push(u); });
+              msg.images.forEach(u => { if (u) imgSet.add(u); });
             } else if (msg.images && typeof msg.images === 'object') {
-              Object.values(msg.images).forEach(u => { if (u) imgArr.push(u); });
+              Object.values(msg.images).forEach(u => { if (u) imgSet.add(u); });
             }
+            const imgArr = Array.from(imgSet).slice(0, 1); // 只取第一張
+
             if (imgArr.length > 0) {
               const grid = document.createElement('div');
               grid.className = 'img-grid';
@@ -855,8 +860,13 @@
 
         const payload = { name: '匿名', time: Date.now() };
         if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
-        if (pendingImages.length === 1) payload.image = pendingImages[0];
-        if (pendingImages.length > 0) payload.images = pendingImages.slice();
+        
+        // 無論如何都只會有一張圖片
+        if (pendingImages.length > 0) {
+          payload.image = pendingImages[0];
+          payload.images = [pendingImages[0]];
+        }
+        
         if (pendingFiles.length > 0) payload.files = pendingFiles.slice();
 
         const imagesToSend = pendingImages.slice();
