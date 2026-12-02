@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>客戶異常輔助工具 - 後台設定</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+    
+    .container { max-width: 800px; margin: 0 auto; }
+    
+    /* 卡片樣式 */
+    .card { background: var(--card-bg); border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    h2 { margin-bottom: 20px; font-size: 1.5rem; color: var(--primary); }
+    h3 { margin-bottom: 12px; font-size: 1.1rem; border-bottom: 2px solid var(--border); padding-bottom: 5px; }
+    
+    /* 表單元素 */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem; }
+    input[type="text"], input[type="password"], input[type="time"], select {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+    
+    .row { display: flex; gap: 16px; }
+    .row > * { flex: 1; }
+    
+    /* 按鈕 */
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 10px 16px; font-size: 1rem; font-weight: 500; transition: 0.2s; }
+    .btn-primary { background: var(--primary); color: white; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-danger { background: #fee2e2; color: var(--danger); padding: 6px 12px; font-size: 0.85rem; }
+    
+    /* 動態區塊清單 */
+    .dynamic-item { border: 1px solid var(--border); padding: 16px; border-radius: 8px; margin-bottom: 12px; position: relative; background: #f8fafc; }
+    .dynamic-item .btn-danger { position: absolute; top: 10px; right: 10px; }
+    
+    /* 多選框 */
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .checkbox-label { display: flex; align-items: center; gap: 6px; font-weight: normal; cursor: pointer; }
+    
+    /* 狀態訊息 */
+    #status { margin-top: 15px; padding: 10px; border-radius: 6px; display: none; font-weight: 500; }
+    #status.success { display: block; background: #dcfce7; color: #166534; }
+    #status.error { display: block; background: #fee2e2; color: #991b1b; }
+
+    @media (max-width: 600px) {
+      .row { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h2>⚙️ 客戶資料設定</h2>
+    
+    <div class="form-group" style="background: #eff6ff; padding: 16px; border-radius: 8px; border: 1px solid #bfdbfe;">
+      <label>🔑 解密/加密 Key (測試用)：</label>
+      <input type="password" id="secretKey" value="test1234">
+      <p style="font-size: 0.8rem; color: #64748b; margin-top: 5px;">未來系統上線時，這裡會改成登入畫面。</p>
+    </div>
+
+    <!-- 表單開始 -->
+    <div class="form-group row">
+      <div>
+        <label>客戶編號 (4碼)</label>
+        <input type="text" id="customerNo" maxlength="4" placeholder="例如: 1234">
+      </div>
+      <div>
+        <label>網路號 (3碼)</label>
+        <input type="text" id="networkNo" maxlength="3" placeholder="例如: 567">
+      </div>
+    </div>
+
+    <div class="form-group row">
+      <div>
+        <label>所屬承辦人</label>
+        <input type="text" id="owner" placeholder="例如: 王小明">
+      </div>
+      <div>
+        <label>主機位置</label>
+        <input type="text" id="hostLocation" placeholder="例如: A機房 R12">
+      </div>
+    </div>
+
+    <h3>📞 客戶聯絡方式</h3>
+    <div id="contactsContainer"></div>
+    <button class="btn-secondary" onclick="addContact()">+ 新增聯絡人</button>
+
+    <h3 style="margin-top: 20px;">⏰ 服務時間與方式</h3>
+    <div id="schedulesContainer"></div>
+    <button class="btn-secondary" onclick="addSchedule()">+ 新增時間區間</button>
+
+    <h3 style="margin-top: 20px;">⚠️ 異常處理方式 (可多選)</h3>
+    <div class="checkbox-group" id="exceptionGroup">
+      <label class="checkbox-label"><input type="checkbox" value="重開服務"> 重開服務</label>
+      <label class="checkbox-label"><input type="checkbox" value="通知承辦人"> 通知承辦人</label>
+      <label class="checkbox-label"><input type="checkbox" value="切換備援"> 切換備援</label>
+      <label class="checkbox-label"><input type="checkbox" value="重啟主機"> 重啟主機</label>
+      <label class="checkbox-label"><input type="checkbox" value="聯絡客戶"> 聯絡客戶</label>
+    </div>
+
+    <button class="btn-primary" style="margin-top: 30px;" onclick="saveCustomer()">💾 加密並儲存至雲端</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  // ==========================================
+  // 1. Firebase 設定 (已幫你帶入)
+  // ==========================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyAJVqQQ1txLuNRr_s3RRGh407gfivSJugo",
+    authDomain: "fbcp-210aa.firebaseapp.com",
+    projectId: "fbcp-210aa",
+    storageBucket: "fbcp-210aa.firebasestorage.app",
+    messagingSenderId: "344992466980",
+    appId: "1:344992466980:web:707717fc9ec43d0dc770b1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // ==========================================
+  // 2. 加密工具
+  // ==========================================
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  async function deriveKey(password, salt) {
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits", "deriveKey"]
+    );
+    return await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
+      keyMaterial, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+    );
+  }
+
+  async function encryptData(text, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt);
+    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, enc.encode(text));
+    
+    return {
+      salt: btoa(String.fromCharCode(...salt)),
+      iv: btoa(String.fromCharCode(...iv)),
+      data: btoa(String.fromCharCode(...new Uint8Array(encrypted)))
+    };
+  }
+
+  // ==========================================
+  // 3. 動態表單 UI 邏輯
+  // ==========================================
+  
+  // 新增聯絡人區塊
+  window.addContact = function() {
+    const container = document.getElementById('contactsContainer');
+    const div = document.createElement('div');
+    div.className = 'dynamic-item';
+    div.innerHTML = `
+      <button class="btn-danger" onclick="this.parentElement.remove()">刪除</button>
+      <div class="row">
+        <div><label>姓名</label><input type="text" class="c-name" placeholder="姓名"></div>
+        <div><label>電話</label><input type="text" class="c-phone" placeholder="電話"></div>
+      </div>
+      <div class="form-group" style="margin-top: 8px; margin-bottom:0;">
+        <label>備註</label><input type="text" class="c-note" placeholder="例如: 夜間聯絡人">
+      </div>
+    `;
+    container.appendChild(div);
+  };
+
+  // 新增服務時間區塊
+  window.addSchedule = function() {
+    const container = document.getElementById('schedulesContainer');
+    const div = document.createElement('div');
+    div.className = 'dynamic-item';
+    div.innerHTML = `
+      <button class="btn-danger" onclick="this.parentElement.remove()">刪除</button>
+      <div class="row">
+        <div>
+          <label>星期</label>
+          <select class="s-day">
+            <option value="1">星期一</option><option value="2">星期二</option>
+            <option value="3">星期三</option><option value="4">星期四</option>
+            <option value="5">星期五</option><option value="6">星期六</option>
+            <option value="0">星期日</option>
+          </select>
+        </div>
+        <div>
+          <label>服務方式</label>
+          <select class="s-method">
+            <option value="電話">電話</option>
+            <option value="遠端">遠端</option>
+            <option value="現場">現場</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <div><label>開始時間</label><input type="time" class="s-start" value="09:00"></div>
+        <div><label>結束時間</label><input type="time" class="s-end" value="18:00"></div>
+      </div>
+    `;
+    container.appendChild(div);
+  };
+
+  // 頁面載入時，先給一組預設的聯絡人與時間
+  addContact();
+  addSchedule();
+
+  // ==========================================
+  // 4. 收集資料並儲存
+  // ==========================================
+  window.saveCustomer = async function() {
+    const password = document.getElementById('secretKey').value;
+    const statusEl = document.getElementById('status');
+    
+    // 收集基本資料
+    const customerNo = document.getElementById('customerNo').value.trim();
+    const networkNo = document.getElementById('networkNo').value.trim();
+    const owner = document.getElementById('owner').value.trim();
+    const hostLocation = document.getElementById('hostLocation').value.trim();
+
+    if (!customerNo || !networkNo) {
+      showStatus("請至少填寫客戶編號與網路號", "error");
+      return;
+    }
+
+    // 收集聯絡人
+    const contacts = [];
+    document.querySelectorAll('#contactsContainer .dynamic-item').forEach(item => {
+      const name = item.querySelector('.c-name').value.trim();
+      const phone = item.querySelector('.c-phone').value.trim();
+      const note = item.querySelector('.c-note').value.trim();
+      if (name || phone) contacts.push({ name, phone, note });
+    });
+
+    // 收集時間區間
+    const schedules = [];
+    document.querySelectorAll('#schedulesContainer .dynamic-item').forEach(item => {
+      const day = item.querySelector('.s-day').value;
+      const start = item.querySelector('.s-start').value;
+      const end = item.querySelector('.s-end').value;
+      const serviceMethod = item.querySelector('.s-method').value;
+      if (start && end) schedules.push({ day, start, end, serviceMethod });
+    });
+
+    // 收集異常處理方式
+    const exceptionHandling = [];
+    document.querySelectorAll('#exceptionGroup input:checked').forEach(cb => {
+      exceptionHandling.push(cb.value);
+    });
+
+    // 組合最終資料
+    const customerData = {
+      customerNo, networkNo, owner, hostLocation,
+      contacts, schedules, exceptionHandling
+    };
+
+    try {
+      showStatus("正在加密並儲存...", "");
+      
+      // 加密
+      const cipher = await encryptData(JSON.stringify(customerData), password);
+      
+      // 儲存至 Firestore (集合: customers, 文件 ID: 網路號+客戶編號)
+      const docId = `${networkNo}${customerNo}`;
+      const docRef = doc(db, "customers", docId);
+      
+      await setDoc(docRef, {
+        updatedAt: new Date().toISOString(),
+        cipher: cipher
+      });
+
+      showStatus(`✅ 客戶 ${docId} 資料已成功加密儲存！`, "success");
+      console.log("儲存的原始資料:", customerData);
+      
+    } catch (err) {
+      console.error(err);
+      showStatus("錯誤：" + err.message, "error");
+    }
+  };
+
+  function showStatus(msg, type) {
+    const statusEl = document.getElementById('status');
+    statusEl.innerText = msg;
+    statusEl.className = type;
+    if (!type) statusEl.style.display = 'block';
+  }
+</script>
+</body>
+</html>
