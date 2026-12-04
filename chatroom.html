@@ -28,7 +28,7 @@
       margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
       word-break: break-word; position: relative;
     }
-    #messages li .meta { font-size: 12px; color: #888; margin-bottom: 4px; padding-right: 28px; }
+    #messages li .meta { font-size: 12px; color: #888; margin-bottom: 4px; padding-right: 60px; }
     #messages li .meta .name { color: #0969da; font-weight: 600; }
     
     /* 歷史訊息多圖網格 (RWD) */
@@ -40,11 +40,11 @@
     #messages li .img-grid img {
       width: 100%; height: 100%; object-fit: cover;
       border-radius: 6px; cursor: pointer;
-      aspect-ratio: 1 / 1; /* 讓網格內的縮圖保持正方形，排列整齊 */
+      aspect-ratio: 1 / 1;
       transition: opacity 0.15s;
     }
     #messages li .img-grid img:only-child {
-      aspect-ratio: auto; /* 單張圖不裁切，保留原始比例 */
+      aspect-ratio: auto;
       max-height: 400px;
       object-fit: contain;
       background: #f0f0f0;
@@ -57,17 +57,22 @@
       line-height: 1.5;
     }
     
-    #messages li .delete-btn {
+    /* 右上角操作按鈕：複製 + 刪除 */
+    #messages li .action-btns {
       position: absolute; top: 6px; right: 6px;
+      display: flex; gap: 4px;
+    }
+    #messages li .action-btns button {
       width: 26px; height: 26px; padding: 0;
       border: none; border-radius: 50%;
       background: transparent; color: #999;
-      font-size: 16px; line-height: 1; cursor: pointer;
+      font-size: 14px; line-height: 1; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.15s, color 0.15s;
     }
-    #messages li .delete-btn:hover { background: #ffecec; color: #cf222e; }
-    #messages li .delete-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #messages li .action-btns button:hover { background: #f0f0f0; color: #0969da; }
+    #messages li .action-btns .delete-btn:hover { background: #ffecec; color: #cf222e; }
+    #messages li .action-btns button:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .file-attachment {
       display: inline-flex; align-items: center; gap: 8px;
@@ -191,7 +196,6 @@
     #dropOverlay .drop-box .drop-icon { font-size: 40px; line-height: 1; margin-bottom: 8px; }
     #dropOverlay .drop-box .drop-sub { font-size: 13px; font-weight: 400; color: #666; margin-top: 6px; }
 
-    /* 圖片燈箱 (Lightbox) */
     #lightbox {
       display: none; position: fixed; inset: 0; z-index: 20000;
       background: rgba(0, 0, 0, 0.85);
@@ -217,7 +221,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.4.4</div>
+    <div id="versionBadge">v1.4.5</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -266,7 +270,6 @@
     </div>
   </div>
 
-  <!-- 圖片放大燈箱 -->
   <div id="lightbox">
     <img id="lightboxImg" src="" alt="放大圖片" />
   </div>
@@ -275,7 +278,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.4.4";
+    const APP_VERSION = "v1.4.5";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
     const MAX_TEXT_LENGTH = 100000;
@@ -356,7 +359,6 @@
       statusEl.className = cls || '';
     }
 
-    // ===== 取消壓縮，直接轉 Base64 =====
     function compressImage(fileOrBlob) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -437,7 +439,6 @@
 
     async function addImageFile(file) {
       const base64 = await compressImage(file);
-      // 恢復多張圖片加入
       pendingImages.push(base64);
       renderPreview();
     }
@@ -472,12 +473,10 @@
       const docFiles = arr.filter(f => !f.type.startsWith('image/'));
 
       try {
-        // 處理所有圖片
         if (imgFiles.length > 0) {
           setStatus(`處理 ${imgFiles.length} 張圖片中…`, '');
           for (const f of imgFiles) await addImageFile(f); 
         }
-        // 處理所有文件
         if (docFiles.length > 0) {
           setStatus(`上傳 ${docFiles.length} 個檔案中…`, '');
           for (const f of docFiles) await addDocFile(f);
@@ -534,7 +533,7 @@
       await handleFiles(e.dataTransfer.files);
     });
 
-    // ===== 貼上圖片（支援多張）=====
+    // ===== 貼上圖片 =====
     function extractImageFilesFromClipboard(clipboardData) {
       if (!clipboardData) return [];
       const items = clipboardData.items ? Array.from(clipboardData.items) : [];
@@ -545,7 +544,6 @@
         if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
           const f = it.getAsFile();
           if (f) {
-            // 使用檔案大小去重，防止一次貼上產生兩張相同圖
             if (seenSizes.has(f.size)) continue;
             seenSizes.add(f.size);
             imgs.push(f);
@@ -714,7 +712,7 @@
       );
 
       const base64 = crop.toDataURL('image/png');
-      pendingImages.push(base64); // 截圖可以一直加
+      pendingImages.push(base64);
       renderPreview();
       resetCaptureState();
     });
@@ -723,7 +721,7 @@
       if (overlay.classList.contains('active') && sourceImage) drawCanvasToFit();
     });
 
-    // ===== 圖片燈箱 (Lightbox) 邏輯 =====
+    // ===== 圖片燈箱 (Lightbox) =====
     function openLightbox(src) {
       lightboxImg.src = src;
       lightbox.classList.add('active');
@@ -735,6 +733,36 @@
     }
 
     lightbox.addEventListener('click', closeLightbox);
+
+    // ===== 複製功能 (支援舊瀏覽器 Fallback) =====
+    async function copyToClipboard(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } else {
+          // Fallback
+          const textArea = document.createElement("textarea");
+          textArea.value = text;
+          textArea.style.position = "absolute";
+          textArea.style.left = "-999999px";
+          document.body.prepend(textArea);
+          textArea.select();
+          try {
+            document.execCommand('copy');
+            return true;
+          } catch (error) {
+            return false;
+          } finally {
+            textArea.remove();
+          }
+        }
+      } catch (err) {
+        console.error('複製失敗:', err);
+        return false;
+      }
+    }
 
     // ===== 下載檔案 =====
     async function downloadFile(key, originalName) {
@@ -821,7 +849,6 @@
               li.appendChild(body);
             }
 
-            // 歷史訊息去重處理（確保沒有重複的圖被讀取兩次）
             const imgSet = new Set();
             if (msg.image) imgSet.add(msg.image);
             if (Array.isArray(msg.images)) {
@@ -838,7 +865,6 @@
                 const img = document.createElement('img');
                 img.src = src;
                 img.alt = '留言圖片';
-                // 綁定點擊放大事件
                 img.addEventListener('click', () => openLightbox(src));
                 grid.appendChild(img);
               });
@@ -860,6 +886,47 @@
               li.appendChild(a);
             });
 
+            // ===== 操作按鈕群組 (複製 + 刪除) =====
+            const actionBtns = document.createElement('div');
+            actionBtns.className = 'action-btns';
+
+            // 複製按鈕
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'copy-btn';
+            copyBtn.type = 'button';
+            copyBtn.title = '複製內容';
+            copyBtn.setAttribute('aria-label', '複製內容');
+            copyBtn.textContent = '📋';
+            copyBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              // 優先複製文字，如果沒文字但有檔案，就複製檔名
+              let textToCopy = msg.text || '';
+              if (!textToCopy && fileArr.length > 0) {
+                textToCopy = fileArr.map(f => f.fileName).join('\n');
+              }
+              
+              if (!textToCopy) {
+                setStatus('沒有文字可複製', 'err');
+                setTimeout(() => setStatus('已連線 · 即時同步中', 'ok'), 1500);
+                return;
+              }
+
+              const success = await copyToClipboard(textToCopy);
+              if (success) {
+                copyBtn.textContent = '✅';
+                setStatus('已複製留言', 'ok');
+                setTimeout(() => {
+                  copyBtn.textContent = '📋';
+                  setStatus('已連線 · 即時同步中', 'ok');
+                }, 1500);
+              } else {
+                setStatus('複製失敗', 'err');
+                setTimeout(() => setStatus('已連線 · 即時同步中', 'ok'), 1500);
+              }
+            });
+            actionBtns.appendChild(copyBtn);
+
+            // 刪除按鈕
             const delBtn = document.createElement('button');
             delBtn.className = 'delete-btn';
             delBtn.type = 'button';
@@ -870,7 +937,9 @@
               e.stopPropagation();
               deleteMessage(id, delBtn);
             });
-            li.appendChild(delBtn);
+            actionBtns.appendChild(delBtn);
+
+            li.appendChild(actionBtns);
 
             messagesEl.appendChild(li);
           });
@@ -908,10 +977,8 @@
         const payload = { name: '匿名', time: Date.now() };
         if (text) payload.text = text.slice(0, MAX_TEXT_LENGTH);
         
-        // 將多張圖存入陣列
         if (pendingImages.length > 0) {
           payload.images = pendingImages.slice();
-          // 兼容舊版：只存第一張在 image
           payload.image = pendingImages[0];
         }
         
