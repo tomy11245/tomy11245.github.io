@@ -17,19 +17,20 @@
       font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
       max-width: 640px; margin: 0 auto; padding: 16px; padding-bottom: 160px;
       background: #f7f7f8;
+      position: relative;
     }
     h2 { margin: 8px 0; font-size: 20px; }
     #status { font-size: 13px; color: #666; margin-bottom: 12px; min-height: 18px; }
     #status.ok { color: #1a7f37; }
     #status.err { color: #cf222e; }
-    #messages { list-style: none; padding: 0; margin: 0; }
+    #messages { list-style: none; padding: 0; margin: 0; position: relative; z-index: 1; }
     
     /* ===== 留言區塊與高度限制 ===== */
     #messages li {
       background: #fff; border-radius: 8px; padding: 10px 12px;
       margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
       word-break: break-word; position: relative;
-      /* 預設不限制高度，由 JS 動態判斷 */
+      z-index: 2;
     }
     
     /* 內容容器：用於控制高度與漸層 */
@@ -40,20 +41,21 @@
       transition: max-height 0.3s ease;
     }
     
-    /* 漸層遮罩：只在有折疊時出現 */
+    /* 漸層遮罩：只在折疊時出現 */
     #messages li .msg-content.folded::after {
       content: '';
       position: absolute; bottom: 0; left: 0; right: 0;
-      height: 60px;
-      background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1));
+      height: 80px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 100%);
       pointer-events: none;
+      z-index: 1;
     }
 
     /* 顯示更多按鈕 */
     #messages li .toggle-btn {
       display: none;
-      width: 100%; margin-top: 8px; padding: 6px 0;
-      background: transparent; border: none;
+      width: 100%; margin-top: 4px; padding: 8px 0;
+      background: #fff; border: none;
       color: #0969da; font-size: 13px; font-weight: 600;
       cursor: pointer; text-align: center;
       position: relative; z-index: 2;
@@ -157,11 +159,14 @@
     #preview .file-item .remove {
       background: transparent; border: none; color: #cf222e; cursor: pointer; font-size: 16px;
     }
+    
+    /* ===== 修正輸入框層級，避免穿模 ===== */
     form {
       position: fixed; bottom: 0; left: 0; right: 0;
       display: flex; gap: 8px; padding: 12px;
       background: #fff; border-top: 1px solid #e5e5e5;
       align-items: flex-end;
+      z-index: 9999; /* 確保在最上層 */
     }
     form textarea {
       flex: 1; padding: 10px 12px; font-size: 16px;
@@ -253,7 +258,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.4.6</div>
+    <div id="versionBadge">v1.4.7</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -310,7 +315,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.4.6";
+    const APP_VERSION = "v1.4.7";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
     const MAX_TEXT_LENGTH = 100000;
@@ -873,7 +878,7 @@
             meta.appendChild(time);
             li.appendChild(meta);
 
-            // ===== 新增：內容容器與折疊邏輯 =====
+            // ===== 內容容器與折疊邏輯 =====
             const contentDiv = document.createElement('div');
             contentDiv.className = 'msg-content';
 
@@ -931,7 +936,6 @@
             li.appendChild(toggleBtn);
 
             // 判斷是否需要折疊
-            // 使用 requestAnimationFrame 等待 DOM 渲染完畢取得真實高度
             requestAnimationFrame(() => {
               if (contentDiv.scrollHeight > 300) {
                 contentDiv.classList.add('folded');
@@ -948,7 +952,6 @@
                     contentDiv.classList.add('folded');
                     contentDiv.style.maxHeight = '300px';
                     toggleBtn.textContent = '顯示更多 ▾';
-                    // 收起時，自動滾動到留言頂部，避免畫面跳動
                     li.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                   }
                 });
