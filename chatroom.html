@@ -23,11 +23,43 @@
     #status.ok { color: #1a7f37; }
     #status.err { color: #cf222e; }
     #messages { list-style: none; padding: 0; margin: 0; }
+    
+    /* ===== 留言區塊與高度限制 ===== */
     #messages li {
       background: #fff; border-radius: 8px; padding: 10px 12px;
       margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
       word-break: break-word; position: relative;
+      /* 預設不限制高度，由 JS 動態判斷 */
     }
+    
+    /* 內容容器：用於控制高度與漸層 */
+    #messages li .msg-content {
+      max-height: 300px;
+      overflow: hidden;
+      position: relative;
+      transition: max-height 0.3s ease;
+    }
+    
+    /* 漸層遮罩：只在有折疊時出現 */
+    #messages li .msg-content.folded::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 60px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1));
+      pointer-events: none;
+    }
+
+    /* 顯示更多按鈕 */
+    #messages li .toggle-btn {
+      display: none;
+      width: 100%; margin-top: 8px; padding: 6px 0;
+      background: transparent; border: none;
+      color: #0969da; font-size: 13px; font-weight: 600;
+      cursor: pointer; text-align: center;
+      position: relative; z-index: 2;
+    }
+    #messages li .toggle-btn:hover { text-decoration: underline; }
+    
     #messages li .meta { font-size: 12px; color: #888; margin-bottom: 4px; padding-right: 60px; }
     #messages li .meta .name { color: #0969da; font-weight: 600; }
     
@@ -60,7 +92,7 @@
     /* 右上角操作按鈕：複製 + 刪除 */
     #messages li .action-btns {
       position: absolute; top: 6px; right: 6px;
-      display: flex; gap: 4px;
+      display: flex; gap: 4px; z-index: 3;
     }
     #messages li .action-btns button {
       width: 26px; height: 26px; padding: 0;
@@ -221,7 +253,7 @@
       </svg>
       安裝
     </button>
-    <div id="versionBadge">v1.4.5</div>
+    <div id="versionBadge">v1.4.6</div>
   </div>
 
   <h2>即時留言聊天室</h2>
@@ -278,7 +310,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <script>
-    const APP_VERSION = "v1.4.5";
+    const APP_VERSION = "v1.4.6";
     document.getElementById('versionBadge').textContent = APP_VERSION;
 
     const MAX_TEXT_LENGTH = 100000;
@@ -734,7 +766,7 @@
 
     lightbox.addEventListener('click', closeLightbox);
 
-    // ===== 複製功能 (支援舊瀏覽器 Fallback) =====
+    // ===== 複製功能 =====
     async function copyToClipboard(text) {
       if (!text) return false;
       try {
@@ -742,7 +774,6 @@
           await navigator.clipboard.writeText(text);
           return true;
         } else {
-          // Fallback
           const textArea = document.createElement("textarea");
           textArea.value = text;
           textArea.style.position = "absolute";
@@ -842,11 +873,15 @@
             meta.appendChild(time);
             li.appendChild(meta);
 
+            // ===== 新增：內容容器與折疊邏輯 =====
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'msg-content';
+
             if (msg.text) {
               const body = document.createElement('div');
               body.className = 'body';
               body.textContent = msg.text;
-              li.appendChild(body);
+              contentDiv.appendChild(body);
             }
 
             const imgSet = new Set();
@@ -868,7 +903,7 @@
                 img.addEventListener('click', () => openLightbox(src));
                 grid.appendChild(img);
               });
-              li.appendChild(grid);
+              contentDiv.appendChild(grid);
             }
 
             const fileArr = [];
@@ -883,14 +918,47 @@
               a.className = 'file-attachment';
               a.innerHTML = `📄 ${f.fileName || '下載檔案'}`;
               a.onclick = () => downloadFile(f.fileKey, f.fileName);
-              li.appendChild(a);
+              contentDiv.appendChild(a);
             });
 
-            // ===== 操作按鈕群組 (複製 + 刪除) =====
+            li.appendChild(contentDiv);
+
+            // 建立「顯示更多」按鈕
+            const toggleBtn = document.createElement('button');
+            toggleBtn.className = 'toggle-btn';
+            toggleBtn.type = 'button';
+            toggleBtn.textContent = '顯示更多 ▾';
+            li.appendChild(toggleBtn);
+
+            // 判斷是否需要折疊
+            // 使用 requestAnimationFrame 等待 DOM 渲染完畢取得真實高度
+            requestAnimationFrame(() => {
+              if (contentDiv.scrollHeight > 300) {
+                contentDiv.classList.add('folded');
+                toggleBtn.style.display = 'block';
+                
+                let isExpanded = false;
+                toggleBtn.addEventListener('click', () => {
+                  isExpanded = !isExpanded;
+                  if (isExpanded) {
+                    contentDiv.classList.remove('folded');
+                    contentDiv.style.maxHeight = 'none';
+                    toggleBtn.textContent = '收起 ▴';
+                  } else {
+                    contentDiv.classList.add('folded');
+                    contentDiv.style.maxHeight = '300px';
+                    toggleBtn.textContent = '顯示更多 ▾';
+                    // 收起時，自動滾動到留言頂部，避免畫面跳動
+                    li.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  }
+                });
+              }
+            });
+
+            // 操作按鈕群組
             const actionBtns = document.createElement('div');
             actionBtns.className = 'action-btns';
 
-            // 複製按鈕
             const copyBtn = document.createElement('button');
             copyBtn.className = 'copy-btn';
             copyBtn.type = 'button';
@@ -899,7 +967,6 @@
             copyBtn.textContent = '📋';
             copyBtn.addEventListener('click', async (e) => {
               e.stopPropagation();
-              // 優先複製文字，如果沒文字但有檔案，就複製檔名
               let textToCopy = msg.text || '';
               if (!textToCopy && fileArr.length > 0) {
                 textToCopy = fileArr.map(f => f.fileName).join('\n');
@@ -926,7 +993,6 @@
             });
             actionBtns.appendChild(copyBtn);
 
-            // 刪除按鈕
             const delBtn = document.createElement('button');
             delBtn.className = 'delete-btn';
             delBtn.type = 'button';
