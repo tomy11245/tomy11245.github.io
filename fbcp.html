@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>客戶異常輔助工具 - 後台設定</title>
+  <title>客戶異常輔助工具 - 前台查詢與發報</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -13,117 +13,252 @@
       --text: #1e293b;
       --border: #e2e8f0;
       --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background-color: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
     
-    .container { max-width: 800px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     
-    /* 卡片樣式 */
-    .card { background: var(--card-bg); border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
-    h2 { margin-bottom: 20px; font-size: 1.5rem; color: var(--primary); }
-    h3 { margin-bottom: 12px; font-size: 1.1rem; border-bottom: 2px solid var(--border); padding-bottom: 5px; }
+    /* 頂部 Key 輸入 */
+    .top-bar { display: flex; align-items: center; justify-content: space-between; background: var(--card-bg); padding: 12px 24px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .top-bar label { margin-bottom: 0; font-weight: bold; color: var(--primary); }
+    .top-bar input { width: 200px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; }
+
+    /* 雙欄排版 */
+    .layout { display: flex; gap: 20px; align-items: flex-start; }
+    .col-left { flex: 1.2; min-width: 0; }
+    .col-right { flex: 0.8; min-width: 0; position: sticky; top: 20px; }
+
+    .card { background: var(--card-bg); border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    h2 { margin-bottom: 15px; font-size: 1.3rem; color: var(--primary); }
+    h3 { margin-bottom: 12px; font-size: 1.1rem; border-bottom: 2px solid var(--border); padding-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
     
-    /* 表單元素 */
-    .form-group { margin-bottom: 16px; }
-    label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; margin-bottom: 4px; font-weight: 500; font-size: 0.85rem; }
     input[type="text"], input[type="password"], input[type="time"], select {
-      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem;
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; background: white;
     }
     input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
     
-    .row { display: flex; gap: 16px; }
+    .row { display: flex; gap: 12px; }
     .row > * { flex: 1; }
     
-    /* 按鈕 */
-    button { cursor: pointer; border: none; border-radius: 6px; padding: 10px 16px; font-size: 1rem; font-weight: 500; transition: 0.2s; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 12px; font-size: 0.95rem; font-weight: 500; transition: 0.2s; }
     .btn-primary { background: var(--primary); color: white; width: 100%; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: #e2e8f0; color: #334155; }
-    .btn-danger { background: #fee2e2; color: var(--danger); padding: 6px 12px; font-size: 0.85rem; }
+    .btn-copy { background: #e2e8f0; color: #334155; padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; white-space: nowrap; }
+    .btn-copy:hover { background: #cbd5e1; }
     
-    /* 動態區塊清單 */
-    .dynamic-item { border: 1px solid var(--border); padding: 16px; border-radius: 8px; margin-bottom: 12px; position: relative; background: #f8fafc; }
-    .dynamic-item .btn-danger { position: absolute; top: 10px; right: 10px; }
-    
-    /* 多選框 */
-    .checkbox-group { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
-    .checkbox-label { display: flex; align-items: center; gap: 6px; font-weight: normal; cursor: pointer; }
-    
-    /* 狀態訊息 */
-    #status { margin-top: 15px; padding: 10px; border-radius: 6px; display: none; font-weight: 500; }
-    #status.success { display: block; background: #dcfce7; color: #166534; }
-    #status.error { display: block; background: #fee2e2; color: #991b1b; }
+    #searchStatus, #dispatchStatus { margin-top: 10px; padding: 8px; border-radius: 6px; display: none; font-size: 0.9rem; font-weight: 500; }
+    .error { background: #fee2e2; color: #991b1b; }
+    .success { background: #dcfce7; color: #166534; }
 
-    @media (max-width: 600px) {
-      .row { flex-direction: column; gap: 8px; }
+    /* 資料顯示區塊 */
+    .result-box { display: none; }
+    .info-row { display: flex; margin-bottom: 6px; border-bottom: 1px dashed var(--border); padding-bottom: 6px; align-items: center; font-size: 0.95rem; }
+    .info-label { font-weight: bold; width: 90px; color: #64748b; flex-shrink: 0; }
+    .info-value { flex-grow: 1; display: flex; justify-content: space-between; align-items: center; }
+
+    /* 極速發報台 */
+    .dispatch-card { border: 2px solid var(--warning); background: #fffbeb; padding: 16px; }
+    .dispatch-card h2 { color: #b45309; margin-bottom: 5px; font-size: 1.2rem; }
+    
+    /* 發報紀錄清單 */
+    .log-list { max-height: 300px; overflow-y: auto; margin-top: 10px; }
+    .log-item { font-size: 0.85rem; border-bottom: 1px solid var(--border); padding: 8px 0; }
+    .log-time { color: #64748b; font-size: 0.75rem; }
+    .log-detail { font-weight: bold; margin-top: 2px; }
+    
+    /* 浮動視窗 (處理指示) */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+    }
+    .modal-content {
+      background: var(--card-bg); width: 90%; max-width: 600px; border-radius: 12px;
+      padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); position: relative;
+      border-top: 6px solid var(--danger);
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px dashed #fca5a5; padding-bottom: 10px; }
+    .modal-title { color: var(--danger); font-size: 1.25rem; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+    .btn-close { background: transparent; color: #64748b; font-size: 1.5rem; padding: 0 10px; cursor: pointer; }
+    .btn-close:hover { color: var(--danger); }
+
+    .signal-info { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; font-family: monospace; font-size: 0.95rem; }
+    .signal-info span { color: var(--danger); font-weight: bold; }
+    
+    .action-box { background: #fff; padding: 15px; border-radius: 8px; border-left: 4px solid var(--danger); margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+    .action-title { font-size: 0.9rem; color: #64748b; margin-bottom: 5px; }
+    .action-content { font-size: 1.1rem; font-weight: bold; color: #1e293b; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    
+    .contact-box { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; padding: 10px; background: #f8fafc; border-radius: 8px; }
+    .contact-name { font-weight: bold; color: var(--primary); }
+
+    @media (max-width: 800px) { 
+      .layout { flex-direction: column; }
+      .col-right { position: static; width: 100%; }
+      .row { flex-direction: column; gap: 8px; } 
+      .info-label { width: 80px; font-size: 0.9rem; }
+      .top-bar { flex-direction: column; gap: 10px; }
+      .top-bar input { width: 100%; }
     }
   </style>
 </head>
 <body>
 
 <div class="container">
-  <div class="card">
-    <h2>⚙️ 客戶資料設定</h2>
-    
-    <div class="form-group" style="background: #eff6ff; padding: 16px; border-radius: 8px; border: 1px solid #bfdbfe;">
-      <label>🔑 解密/加密 Key (測試用)：</label>
+  <!-- 頂部 Key -->
+  <div class="top-bar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span style="font-weight:bold; font-size:1.2rem; color:var(--primary);">🛡️ 異常處理系統</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <label>🔑 Key:</label>
       <input type="password" id="secretKey" value="test1234">
-      <p style="font-size: 0.8rem; color: #64748b; margin-top: 5px;">未來系統上線時，這裡會改成登入畫面。</p>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- 左欄：客戶資料查詢 -->
+    <div class="col-left">
+      <div class="card">
+        <h2>🔍 客戶資料查詢</h2>
+        <div class="row">
+          <div>
+            <input type="text" id="searchInput" placeholder="請輸入編號..." style="font-size: 1rem;">
+          </div>
+          <div style="flex: 0 0 80px;">
+            <button class="btn-primary" onclick="searchCustomer()">搜尋</button>
+          </div>
+        </div>
+        <div id="searchStatus" class="error"></div>
+      </div>
+
+      <!-- 客戶詳細資料 -->
+      <div class="card result-box" id="customerInfoCard">
+        <h3>🏢 客戶基本資料</h3>
+        <div class="info-row"><div class="info-label">客戶名稱</div><div class="info-value" id="disp-name"></div></div>
+        <div class="info-row"><div class="info-label">客戶簡稱</div><div class="info-value" id="disp-shortName"></div></div>
+        <div class="info-row"><div class="info-label">客戶編號</div><div class="info-value" id="disp-customerNo"></div></div>
+        <div class="info-row"><div class="info-label">網路號</div><div class="info-value" id="disp-networkNo"></div></div>
+        <div class="info-row"><div class="info-label">主機位置</div><div class="info-value" id="disp-hostLocation"></div></div>
+        <div class="info-row"><div class="info-label">承辦人</div><div class="info-value" id="disp-owner"></div></div>
+        
+        <h3 style="margin-top: 15px;">🖥️ 監控登入資訊</h3>
+        <div class="info-row"><div class="info-label">平台</div><div class="info-value"><span id="disp-monPlatform">-</span><button class="btn-copy" onclick="copyText('disp-monPlatform')">📋 複製</button></div></div>
+        <div class="info-row"><div class="info-label">IP+Port</div><div class="info-value"><span id="disp-monIpPort">-</span><button class="btn-copy" onclick="copyText('disp-monIpPort')">📋 複製</button></div></div>
+        <div class="info-row"><div class="info-label">帳號</div><div class="info-value"><span id="disp-monAccount">-</span><button class="btn-copy" onclick="copyText('disp-monAccount')">📋 複製</button></div></div>
+        <div class="info-row"><div class="info-label">密碼</div><div class="info-value"><span id="disp-monPassword">-</span><button class="btn-copy" onclick="copyText('disp-monPassword')">📋 複製</button></div></div>
+        
+        <h3 style="margin-top: 15px;">🔗 迥路資訊</h3>
+        <div id="disp-circuits"></div>
+        
+        <h3 style="margin-top: 15px;">📞 聯絡人資訊</h3>
+        <div id="disp-contacts"></div>
+      </div>
     </div>
 
-    <!-- 表單開始 -->
-    <div class="form-group row">
-      <div>
-        <label>客戶編號 (4碼)</label>
-        <input type="text" id="customerNo" maxlength="4" placeholder="例如: 1234">
+    <!-- 右欄：極速發報台 -->
+    <div class="col-right">
+      <div class="card dispatch-card">
+        <h2>🚨 極速發報台</h2>
+        <p style="color: #92400e; font-size: 0.8rem; margin-bottom: 10px;">輸入編號與訊號直接比對，無需先查詢。</p>
+        
+        <div class="form-group">
+          <label>客戶編號 (或網路號+編號)</label>
+          <input type="text" id="dispatchSearch" placeholder="輸入編號..." style="border-color: #fcd34d;">
+        </div>
+        
+        <div class="row">
+          <div class="form-group">
+            <label>異常類型</label>
+            <select id="dispatchType">
+              <option value="卡片">卡片異常</option>
+              <option value="迥路">迥路異常</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>目標編號</label>
+            <input type="text" id="dispatchTargetNo" placeholder="例如: 5 或 迴路01">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="form-group">
+            <label>發生時間</label>
+            <input type="time" id="dispatchTime">
+          </div>
+          <div class="form-group">
+            <label>觸發動作</label>
+            <select id="dispatchAction">
+              <option value="解除">解除</option>
+              <option value="設定">設定</option>
+              <option value="設定+解除">設定+解除</option>
+              <option value="發報">發報</option>
+              <option value="專線斷線">專線斷線</option>
+              <option value="專線回復">專線回復</option>
+            </select>
+          </div>
+        </div>
+        
+        <button class="btn-primary" style="background: var(--danger);" onclick="processDispatch()">🚀 立即發報比對</button>
+        <div id="dispatchStatus" class="error"></div>
+
+        <!-- 發報記錄區塊 -->
+        <div style="margin-top: 15px; border-top: 1px dashed #fcd34d; padding-top: 10px;">
+          <h3 style="font-size: 0.95rem; border-bottom: none; margin-bottom: 5px; color: #92400e;">📋 發報記錄 (最新50筆)</h3>
+          <div class="log-list" id="logList">
+            <p style="font-size: 0.85rem; color: #94a3b8;">載入中...</p>
+          </div>
+        </div>
       </div>
-      <div>
-        <label>網路號 (3碼)</label>
-        <input type="text" id="networkNo" maxlength="3" placeholder="例如: 567">
+    </div>
+  </div>
+</div>
+
+<!-- 浮動視窗：處理指示結果 -->
+<div class="modal-overlay" id="alertModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">⚠️ 異常處理指示</div>
+      <button class="btn-close" onclick="closeModal()">×</button>
+    </div>
+    
+    <div class="signal-info">
+      📡 訊號：<span id="sig-time"></span> / <span id="sig-type"></span> <span id="sig-target"></span> / 動作 <span id="sig-action"></span>
+    </div>
+
+    <div class="action-box">
+      <div class="action-title">💬 執行動作</div>
+      <div class="action-content">
+        <div>透過 <span id="action-method-text"></span>：<span id="action-content" style="color: #dc2626;"></span></div>
+        <button class="btn-copy" onclick="copyText('action-content')">📋 複製內容</button>
       </div>
     </div>
 
-    <div class="form-group row">
-      <div>
-        <label>所屬承辦人</label>
-        <input type="text" id="owner" placeholder="例如: 王小明">
-      </div>
-      <div>
-        <label>主機位置</label>
-        <input type="text" id="hostLocation" placeholder="例如: A機房 R12">
+    <div class="contact-box">
+      <div style="font-size: 1.5rem;">👤</div>
+      <div style="flex-grow: 1;">
+        <div class="action-title">聯絡對象</div>
+        <div class="contact-name" id="contact-name"></div>
+        <div style="font-size: 0.9rem; color: #64748b; display: flex; justify-content: space-between; align-items: center;">
+          <span id="contact-phone"></span>
+          <button class="btn-copy" onclick="copyText('contact-phone')">📋 複製號碼</button>
+        </div>
       </div>
     </div>
-
-    <h3>📞 客戶聯絡方式</h3>
-    <div id="contactsContainer"></div>
-    <button class="btn-secondary" onclick="addContact()">+ 新增聯絡人</button>
-
-    <h3 style="margin-top: 20px;">⏰ 服務時間與方式</h3>
-    <div id="schedulesContainer"></div>
-    <button class="btn-secondary" onclick="addSchedule()">+ 新增時間區間</button>
-
-    <h3 style="margin-top: 20px;">⚠️ 異常處理方式 (可多選)</h3>
-    <div class="checkbox-group" id="exceptionGroup">
-      <label class="checkbox-label"><input type="checkbox" value="重開服務"> 重開服務</label>
-      <label class="checkbox-label"><input type="checkbox" value="通知承辦人"> 通知承辦人</label>
-      <label class="checkbox-label"><input type="checkbox" value="切換備援"> 切換備援</label>
-      <label class="checkbox-label"><input type="checkbox" value="重啟主機"> 重啟主機</label>
-      <label class="checkbox-label"><input type="checkbox" value="聯絡客戶"> 聯絡客戶</label>
-    </div>
-
-    <button class="btn-primary" style="margin-top: 30px;" onclick="saveCustomer()">💾 加密並儲存至雲端</button>
-    <div id="status"></div>
   </div>
 </div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-  import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-  // ==========================================
-  // 1. Firebase 設定 (已幫你帶入)
-  // ==========================================
   const firebaseConfig = {
     apiKey: "AIzaSyAJVqQQ1txLuNRr_s3RRGh407gfivSJugo",
     authDomain: "fbcp-210aa.firebaseapp.com",
@@ -135,175 +270,312 @@
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
-
-  // ==========================================
-  // 2. 加密工具
-  // ==========================================
-  const enc = new TextEncoder();
   const dec = new TextDecoder();
 
+  let currentCustomerData = null;
+
   async function deriveKey(password, salt) {
-    const keyMaterial = await crypto.subtle.importKey(
-      "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits", "deriveKey"]
-    );
-    return await crypto.subtle.deriveKey(
-      { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
-      keyMaterial, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
-    );
+    const keyMaterial = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), { name: "PBKDF2" }, false, ["deriveBits", "deriveKey"]);
+    return await crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
 
-  async function encryptData(text, password) {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
+  async function decryptData(cipherObj, password) {
+    const salt = new Uint8Array(atob(cipherObj.salt).split("").map(c => c.charCodeAt(0)));
+    const iv = new Uint8Array(atob(cipherObj.iv).split("").map(c => c.charCodeAt(0)));
+    const data = new Uint8Array(atob(cipherObj.data).split("").map(c => c.charCodeAt(0)));
     const key = await deriveKey(password, salt);
-    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, enc.encode(text));
-    
-    return {
-      salt: btoa(String.fromCharCode(...salt)),
-      iv: btoa(String.fromCharCode(...iv)),
-      data: btoa(String.fromCharCode(...new Uint8Array(encrypted)))
-    };
+    try {
+      const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, data);
+      return JSON.parse(dec.decode(decrypted));
+    } catch (e) { throw new Error("解密失敗，Key 可能錯誤！"); }
   }
 
-  // ==========================================
-  // 3. 動態表單 UI 邏輯
-  // ==========================================
-  
-  // 新增聯絡人區塊
-  window.addContact = function() {
-    const container = document.getElementById('contactsContainer');
-    const div = document.createElement('div');
-    div.className = 'dynamic-item';
-    div.innerHTML = `
-      <button class="btn-danger" onclick="this.parentElement.remove()">刪除</button>
-      <div class="row">
-        <div><label>姓名</label><input type="text" class="c-name" placeholder="姓名"></div>
-        <div><label>電話</label><input type="text" class="c-phone" placeholder="電話"></div>
-      </div>
-      <div class="form-group" style="margin-top: 8px; margin-bottom:0;">
-        <label>備註</label><input type="text" class="c-note" placeholder="例如: 夜間聯絡人">
-      </div>
-    `;
-    container.appendChild(div);
+  window.closeModal = function() {
+    document.getElementById('alertModal').style.display = 'none';
   };
 
-  // 新增服務時間區塊
-  window.addSchedule = function() {
-    const container = document.getElementById('schedulesContainer');
-    const div = document.createElement('div');
-    div.className = 'dynamic-item';
-    div.innerHTML = `
-      <button class="btn-danger" onclick="this.parentElement.remove()">刪除</button>
-      <div class="row">
-        <div>
-          <label>星期</label>
-          <select class="s-day">
-            <option value="1">星期一</option><option value="2">星期二</option>
-            <option value="3">星期三</option><option value="4">星期四</option>
-            <option value="5">星期五</option><option value="6">星期六</option>
-            <option value="0">星期日</option>
-          </select>
-        </div>
-        <div>
-          <label>服務方式</label>
-          <select class="s-method">
-            <option value="電話">電話</option>
-            <option value="遠端">遠端</option>
-            <option value="現場">現場</option>
-          </select>
-        </div>
-      </div>
-      <div class="row" style="margin-top: 8px;">
-        <div><label>開始時間</label><input type="time" class="s-start" value="09:00"></div>
-        <div><label>結束時間</label><input type="time" class="s-end" value="18:00"></div>
-      </div>
-    `;
-    container.appendChild(div);
-  };
-
-  // 頁面載入時，先給一組預設的聯絡人與時間
-  addContact();
-  addSchedule();
-
-  // ==========================================
-  // 4. 收集資料並儲存
-  // ==========================================
-  window.saveCustomer = async function() {
-    const password = document.getElementById('secretKey').value;
-    const statusEl = document.getElementById('status');
+  async function loadLogs() {
+    const logList = document.getElementById('logList');
+    logList.innerHTML = '<p style="font-size: 0.85rem; color: #94a3b8;">載入中...</p>';
     
-    // 收集基本資料
-    const customerNo = document.getElementById('customerNo').value.trim();
-    const networkNo = document.getElementById('networkNo').value.trim();
-    const owner = document.getElementById('owner').value.trim();
-    const hostLocation = document.getElementById('hostLocation').value.trim();
+    try {
+      const q = query(collection(db, "dispatchLogs"), orderBy("timestamp", "desc"), limit(50));
+      const querySnapshot = await getDocs(q);
+      
+      logList.innerHTML = '';
+      if (querySnapshot.empty) {
+        logList.innerHTML = '<p style="font-size: 0.85rem; color: #94a3b8;">尚無記錄</p>';
+        return;
+      }
 
-    if (!customerNo || !networkNo) {
-      showStatus("請至少填寫客戶編號與網路號", "error");
-      return;
+      querySnapshot.forEach((doc) => {
+        const log = doc.data();
+        const date = new Date(log.timestamp);
+        const timeStr = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
+        
+        const logItem = document.createElement('div');
+        logItem.className = 'log-item';
+        logItem.innerHTML = `
+          <div class="log-time">${timeStr} | 客編: ${log.customerId}</div>
+          <div class="log-detail">${log.type} ${log.targetNo} / ${log.action} → ${log.method}: ${log.content}</div>
+        `;
+        logList.appendChild(logItem);
+      });
+    } catch (err) {
+      console.error("載入紀錄失敗:", err);
+      logList.innerHTML = '<p style="font-size: 0.85rem; color: var(--danger);">載入紀錄失敗</p>';
     }
+  }
 
-    // 收集聯絡人
-    const contacts = [];
-    document.querySelectorAll('#contactsContainer .dynamic-item').forEach(item => {
-      const name = item.querySelector('.c-name').value.trim();
-      const phone = item.querySelector('.c-phone').value.trim();
-      const note = item.querySelector('.c-note').value.trim();
-      if (name || phone) contacts.push({ name, phone, note });
-    });
+  async function addLog(customerId, type, targetNo, action, method, content) {
+    try {
+      await addDoc(collection(db, "dispatchLogs"), {
+        customerId: customerId,
+        type: type,
+        targetNo: targetNo,
+        action: action,
+        method: method,
+        content: content,
+        timestamp: new Date().toISOString()
+      });
+      loadLogs();
+    } catch (err) {
+      console.error("儲存紀錄失敗:", err);
+    }
+  }
 
-    // 收集時間區間
-    const schedules = [];
-    document.querySelectorAll('#schedulesContainer .dynamic-item').forEach(item => {
-      const day = item.querySelector('.s-day').value;
-      const start = item.querySelector('.s-start').value;
-      const end = item.querySelector('.s-end').value;
-      const serviceMethod = item.querySelector('.s-method').value;
-      if (start && end) schedules.push({ day, start, end, serviceMethod });
-    });
+  window.searchCustomer = async function() {
+    const searchInput = document.getElementById('searchInput').value.trim();
+    const password = document.getElementById('secretKey').value;
+    const statusEl = document.getElementById('searchStatus');
+    
+    document.getElementById('customerInfoCard').style.display = 'none';
+    statusEl.style.display = 'none';
 
-    // 收集異常處理方式
-    const exceptionHandling = [];
-    document.querySelectorAll('#exceptionGroup input:checked').forEach(cb => {
-      exceptionHandling.push(cb.value);
-    });
-
-    // 組合最終資料
-    const customerData = {
-      customerNo, networkNo, owner, hostLocation,
-      contacts, schedules, exceptionHandling
-    };
+    if (!searchInput) { showStatus('searchStatus', "請輸入搜尋號碼", "error"); return; }
 
     try {
-      showStatus("正在加密並儲存...", "");
-      
-      // 加密
-      const cipher = await encryptData(JSON.stringify(customerData), password);
-      
-      // 儲存至 Firestore (集合: customers, 文件 ID: 網路號+客戶編號)
-      const docId = `${networkNo}${customerNo}`;
+      let docId = searchInput.length <= 4 ? searchInput : `${searchInput.substring(0, 3)}${searchInput.substring(3)}`;
       const docRef = doc(db, "customers", docId);
-      
-      await setDoc(docRef, {
-        updatedAt: new Date().toISOString(),
-        cipher: cipher
-      });
+      const docSnap = await getDoc(docRef);
 
-      showStatus(`✅ 客戶 ${docId} 資料已成功加密儲存！`, "success");
-      console.log("儲存的原始資料:", customerData);
+      if (!docSnap.exists()) { showStatus('searchStatus', `❌ 找不到客戶編號：${docId}`, "error"); return; }
+
+      const cipher = docSnap.data().cipher;
+      const data = await decryptData(cipher, password);
       
+      currentCustomerData = data;
+      renderCustomerInfo(data);
+      showStatus('searchStatus', `✅ 成功載入客戶：${data.shortName || data.customerName}`, "success");
+
     } catch (err) {
       console.error(err);
-      showStatus("錯誤：" + err.message, "error");
+      showStatus('searchStatus', err.message, "error");
     }
   };
 
-  function showStatus(msg, type) {
-    const statusEl = document.getElementById('status');
+  window.processDispatch = async function() {
+    const searchInput = document.getElementById('dispatchSearch').value.trim();
+    const password = document.getElementById('secretKey').value;
+    const eventTime = document.getElementById('dispatchTime').value;
+    const eventType = document.getElementById('dispatchType').value;
+    const eventTargetNo = document.getElementById('dispatchTargetNo').value.trim();
+    const eventAction = document.getElementById('dispatchAction').value;
+    
+    const statusEl = document.getElementById('dispatchStatus');
+    statusEl.style.display = 'none';
+
+    if (!searchInput) { showStatus('dispatchStatus', "請輸入客戶編號", "error"); return; }
+    if (!eventTime) { showStatus('dispatchStatus', "請輸入發生時間", "error"); return; }
+    if (!eventTargetNo) { showStatus('dispatchStatus', "請輸入目標編號 (卡片或迥路)", "error"); return; }
+
+    try {
+      let docId = searchInput.length <= 4 ? searchInput : `${searchInput.substring(0, 3)}${searchInput.substring(3)}`;
+      const docRef = doc(db, "customers", docId);
+      const docSnap = await getDoc(docRef);
+
+      if (!docSnap.exists()) { showStatus('dispatchStatus', `❌ 找不到客戶編號：${docId}`, "error"); return; }
+
+      const cipher = docSnap.data().cipher;
+      const data = await decryptData(cipher, password);
+
+      if (!data.rules || data.rules.length === 0) {
+        showStatus('dispatchStatus', `⚠️ 客戶 ${docId} 沒有設定任何通知規則。`, "error");
+        return;
+      }
+
+      // 比對時，將目標編號與規則的 cardNo 比對
+      const matchedRule = data.rules.find(rule => {
+        if (rule.cardNo !== '全部' && rule.cardNo !== eventTargetNo) return false;
+
+        let isActionMatch = false;
+        if (rule.action === '設定+解除') {
+          isActionMatch = (eventAction === '設定' || eventAction === '解除');
+        } else {
+          isActionMatch = (rule.action === eventAction);
+        }
+        if (!isActionMatch) return false;
+
+        let isTimeMatch = false;
+        if (rule.timeValue === 'all') {
+          isTimeMatch = true;
+        } else if (rule.timeValue.includes('-')) {
+          const [start, end] = rule.timeValue.split('-');
+          if (start <= end) isTimeMatch = (eventTime >= start && eventTime <= end);
+          else isTimeMatch = (eventTime >= start || eventTime <= end);
+        } else {
+          isTimeMatch = (eventTime === rule.timeValue);
+        }
+        return isTimeMatch;
+      });
+
+      if (matchedRule) {
+        document.getElementById('sig-time').innerText = eventTime;
+        document.getElementById('sig-type').innerText = eventType;
+        document.getElementById('sig-target').innerText = eventTargetNo;
+        document.getElementById('sig-action').innerText = eventAction;
+
+        const method = matchedRule.notifyMethod;
+        let content = matchedRule.notifyContent;
+
+        let contactTarget = "無指定聯絡人";
+        let contactPhone = "";
+        let contactCode = "";
+        
+        if (matchedRule.targetTarget && matchedRule.targetTarget !== 'manual') {
+          contactPhone = matchedRule.targetTarget;
+          const matchedContact = data.contacts.find(c => c.phone === matchedRule.targetTarget || c.note === matchedRule.targetTarget);
+          if (matchedContact) contactTarget = matchedContact.name;
+        } else if (matchedRule.targetTarget === 'manual' && matchedRule.targetTarget) {
+          contactPhone = matchedRule.targetTarget; 
+        } else if (data.contacts && data.contacts.length > 0) {
+          const c = data.contacts[0]; 
+          contactTarget = c.name;
+          contactPhone = c.phone || "";
+          contactCode = c.code || "";
+        }
+
+        let finalActionText = content
+          .replaceAll('[卡片]', eventTargetNo)
+          .replaceAll('[動作]', eventAction)
+          .replaceAll('[時間]', eventTime)
+          .replaceAll('[辨識碼]', contactCode);
+
+        if (content === '問辨識碼') {
+          finalActionText = `詢問客戶「辨識碼」為：${contactCode}`;
+        } else if (content === '問解除姓名') {
+          finalActionText = `詢問客戶「解除姓名」`;
+        }
+
+        let displayTarget = contactPhone;
+        if (method === 'Line') {
+          displayTarget = matchedRule.targetTarget || '未指定 Line ID';
+        }
+
+        document.getElementById('action-method-text').innerText = method;
+        document.getElementById('action-content').innerText = finalActionText;
+
+        document.getElementById('contact-name').innerText = contactTarget;
+        document.getElementById('contact-phone').innerText = displayTarget || '無';
+
+        document.getElementById('alertModal').style.display = 'flex';
+        showStatus('dispatchStatus', `✅ 成功比對規則！`, "success");
+
+        await addLog(docId, eventType, eventTargetNo, eventAction, method, finalActionText);
+
+      } else {
+        showStatus('dispatchStatus', `⚠️ 找到客戶，但沒有符合此時間與動作的規則。`, "error");
+      }
+
+    } catch (err) {
+      console.error(err);
+      showStatus('dispatchStatus', "處理失敗：" + err.message, "error");
+    }
+  };
+
+  function showStatus(elementId, msg, type) {
+    const statusEl = document.getElementById(elementId);
     statusEl.innerText = msg;
     statusEl.className = type;
-    if (!type) statusEl.style.display = 'block';
+    statusEl.style.display = 'block';
   }
+
+  function renderCustomerInfo(data) {
+    document.getElementById('disp-name').innerText = data.customerName || '-';
+    document.getElementById('disp-shortName').innerText = data.shortName || '-';
+    document.getElementById('disp-customerNo').innerText = data.customerNo;
+    document.getElementById('disp-networkNo').innerText = data.networkNo || '-';
+    document.getElementById('disp-hostLocation').innerText = data.hostLocation;
+    document.getElementById('disp-owner').innerText = data.owner;
+
+    if (data.monitoring) {
+      document.getElementById('disp-monPlatform').innerText = data.monitoring.monPlatform || '-';
+      document.getElementById('disp-monIpPort').innerText = data.monitoring.monIpPort || '-';
+      document.getElementById('disp-monAccount').innerText = data.monitoring.monAccount || '-';
+      document.getElementById('disp-monPassword').innerText = data.monitoring.monPassword || '-';
+    }
+
+    const circuitsContainer = document.getElementById('disp-circuits');
+    circuitsContainer.innerHTML = "";
+    if (data.circuits && data.circuits.length > 0) {
+      data.circuits.forEach(c => {
+        circuitsContainer.innerHTML += `
+          <div style="background: #f8fafc; padding: 8px; border-radius: 6px; margin-bottom: 6px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>迥路 ID: ${c.id || '-'}</strong> <br>
+              <span style="font-size: 0.8rem; color: #64748b;">說明: ${c.desc || '-'}</span>
+            </div>
+            <div style="display:flex; gap: 5px;">
+              ${c.id ? `<button class="btn-copy" onclick="copyValue('${c.id}')">📋 ID</button>` : ''}
+              ${c.desc ? `<button class="btn-copy" onclick="copyValue('${c.desc}')">📋 說明</button>` : ''}
+              ${c.desc ? `<button class="btn-copy" onclick="copyValue('${c.id}(${c.desc})')">📋 完整</button>` : ''}
+            </div>
+          </div>
+        `;
+      });
+    } else { circuitsContainer.innerHTML = "<p style='font-size:0.9rem;'>無迥路資料</p>"; }
+      
+    const contactsContainer = document.getElementById('disp-contacts');
+    contactsContainer.innerHTML = "";
+    if (data.contacts && data.contacts.length > 0) {
+      data.contacts.forEach(c => {
+        contactsContainer.innerHTML += `
+          <div style="background: #f8fafc; padding: 8px; border-radius: 6px; margin-bottom: 6px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>${c.name}</strong> (電話: ${c.phone || '無'}) <br>
+              <span style="font-size: 0.8rem; color: #64748b;">辨識碼: ${c.code || '無'} | 備註: ${c.note || '無'}</span>
+            </div>
+            ${c.phone ? `<button class="btn-copy" onclick="copyValue('${c.phone}')">📋 電話</button>` : ''}
+          </div>
+        `;
+      });
+    } else { contactsContainer.innerHTML = "<p style='font-size:0.9rem;'>無聯絡人資料</p>"; }
+
+    document.getElementById('customerInfoCard').style.display = 'block';
+  }
+
+  window.copyText = function(elementId) {
+    const text = document.getElementById(elementId).innerText;
+    if (text === '-' || text === '無') return;
+    copyValue(text);
+  };
+
+  window.copyValue = function(text) {
+    if (!text || text === '無') return;
+    navigator.clipboard.writeText(text).then(() => {
+      alert(`✅ 已複製：${text}`);
+    }).catch(err => {
+      console.error('複製失敗:', err);
+      alert('複製失敗，請手動選取。');
+    });
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    document.getElementById('dispatchTime').value = timeStr;
+    loadLogs();
+  });
 </script>
 </body>
 </html>
